@@ -1951,6 +1951,18 @@ def calculate_chart(
         saptavargaja_scheme=cfg.saptavargaja_scheme,
     )
 
+    # Structured Yogas with strength grading & Neecha Bhanga (M12)
+    from agent.yogas import evaluate_structured_yogas
+
+    structured_yogas = evaluate_structured_yogas(
+        positions,
+        lagna_rasi_idx,
+        combust=combust_map,
+        retrograde=retrograde,
+        vargottama=vargottama,
+        shadbala=shadbala,
+    )
+
     return {
         "rows":          rows,
         "positions":     positions,
@@ -1984,6 +1996,7 @@ def calculate_chart(
         "sarva":         sarva,
         "ashtakavarga":  ashtakavarga,
         "yogas":         yogas,
+        "structured_yogas": structured_yogas,
         "dasha":          dasha,
         "chara_dasha":    chara_dasha,
         "dasha_forecast": dasha_forecast,

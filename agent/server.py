@@ -69,7 +69,15 @@ async def lifespan(app: FastAPI):
         stop_scheduler()
 
 
+from fastapi.middleware.cors import CORSMiddleware
+
 app = FastAPI(title="Nakshatra", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$",
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 

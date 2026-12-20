@@ -26,7 +26,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "enabled": False,
     "to": "",
     "notify_major_only": True,
-    "from_name": "Nakshatra Chakram",
+    "from_name": "Nakshatra",
     "last_sent_digest": "",
 }
 
@@ -158,7 +158,7 @@ def format_alerts_email(
     if profile:
         prof = f"\nChart: {profile.get('date', '')} {profile.get('time', '')} @ {profile.get('place', '')}\n"
 
-    text = f"Nakshatra Chakram — Gochara notification\n{prof}\n" + "\n".join(lines)
+    text = f"Nakshatra — Gochara notification\n{prof}\n" + "\n".join(lines)
     html_lines = "".join(
         f"<li><strong>{a.get('type', 'Alert')}</strong> — {a.get('planet', '')} "
         f"{a.get('sign', '')} ({a.get('house_from', '')}) "
@@ -171,7 +171,7 @@ def format_alerts_email(
     <h2 style="color:#4f46e5">{subject_prefix}</h2>
     {f'<p>{prof.replace(chr(10), "<br>")}</p>' if prof else ''}
     <ul>{html_lines}</ul>
-    <p style="font-size:12px;color:#888">Sent by Nakshatra Chakram jobs.</p>
+    <p style="font-size:12px;color:#888">Sent by Nakshatra jobs.</p>
     </body></html>
     """
     subject = f"{subject_prefix}: {alerts[0].get('type', 'update')} ({len(alerts)} alert{'s' if len(alerts) != 1 else ''})"
@@ -189,7 +189,7 @@ def send_email(
         raise RuntimeError("SMTP not configured: set SMTP_HOST, SMTP_USER, SMTP_PASSWORD in .env")
 
     ui = get_email_settings()
-    from_name = ui.get("from_name") or "Nakshatra Chakram"
+    from_name = ui.get("from_name") or "Nakshatra"
     from_addr = smtp["from_addr"]
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
@@ -220,9 +220,9 @@ def send_test_email() -> str:
     if not to:
         raise RuntimeError("Set a recipient email on the Jobs tab")
 
-    subject = "Nakshatra Chakram — test email"
-    text = "This is a test message from your Nakshatra Chakram job runner. SMTP is working."
-    html = "<p>This is a <strong>test</strong> from Nakshatra Chakram.</p>"
+    subject = "Nakshatra — test email"
+    text = "This is a test message from your Nakshatra job runner. SMTP is working."
+    html = "<p>This is a <strong>test</strong> from Nakshatra.</p>"
     send_email(to, subject, text, html)
     return f"Test email sent to {to}"
 

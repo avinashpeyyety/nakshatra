@@ -74,7 +74,7 @@ fi
 
 cat > docs/site.json <<EOF
 {
-  "appName": "Nakshatra Chakram",
+  "appName": "Nakshatra",
   "tagline": "Local Vedic birth chart and nakshatra wheel — your data stays on your computer.",
   "version": "${VERSION}",
   "downloadMacLite": "${SITE_BASE}/downloads/nakshatra-chakram-${VERSION}-lite-macos.dmg",

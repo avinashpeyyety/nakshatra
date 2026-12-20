@@ -27,12 +27,21 @@ def user_data_dir() -> Path:
         # Local git checkout: keep using agent/data for development.
         return _BUNDLE_DATA
     if sys.platform == "darwin":
-        base = Path.home() / "Library" / "Application Support" / "Nakshatra Chakram"
+        base = Path.home() / "Library" / "Application Support" / "Nakshatra"
+        legacy = Path.home() / "Library" / "Application Support" / "Nakshatra Chakram"
+        if not base.exists() and legacy.exists():
+            return legacy
     elif os.name == "nt":
         appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
-        base = Path(appdata) / "Nakshatra Chakram"
+        base = Path(appdata) / "Nakshatra"
+        legacy = Path(appdata) / "Nakshatra Chakram"
+        if not base.exists() and legacy.exists():
+            return legacy
     else:
-        base = Path.home() / ".local" / "share" / "nakshatra-chakram"
+        base = Path.home() / ".local" / "share" / "nakshatra"
+        legacy = Path.home() / ".local" / "share" / "nakshatra-chakram"
+        if not base.exists() and legacy.exists():
+            return legacy
     return base
 
 

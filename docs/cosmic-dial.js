@@ -1,5 +1,5 @@
 /**
- * Nakshatra Chakram — Formidable Metallic Cosmic Dial Renderer & Interactive Observatory
+ * Nakshatra — Formidable Metallic Cosmic Dial Renderer & Interactive Observatory
  *
  * Features:
  *   - Obsidian Forge (Dark) & Daylight Brass/Ivory (Light) forged-metal canvas palettes
@@ -1100,7 +1100,7 @@
     } else {
       ctx.font = `600 ${Math.max(7.4, size * 0.0112).toFixed(1)}px "Cinzel", serif`;
       ctx.fillStyle = T.hubCrest;
-      ctx.fillText(state.natal ? "NATAL LOCKED" : "NAKSHATRA CHAKRAM", cx, cy - rCore * 0.50);
+      ctx.fillText(state.natal ? "NATAL LOCKED" : "NAKSHATRA", cx, cy - rCore * 0.50);
     }
 
     // Large Crisp Date

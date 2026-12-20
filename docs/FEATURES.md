@@ -1,4 +1,4 @@
-# Nakshatra Chakram — features
+# Nakshatra — features
 
 Local-first Vedic birth chart app. Two public installers:
 
@@ -52,7 +52,7 @@ Not available. No installer and no hosted service. A later local suite is planne
 
 - No signup or license server
 - No central chart database; data stays on your computer
-- macOS: `~/Library/Application Support/Nakshatra Chakram/` (Advisor: `… Advisor`)
+- macOS: `~/Library/Application Support/Nakshatra/` (Advisor: `… Advisor`)
 - App listens on `127.0.0.1:8765` (installed build)
 
 ## Requirements

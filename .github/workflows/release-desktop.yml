@@ -79,7 +79,7 @@ jobs:
           cp "../artifacts/macos-dmg-${V}/nakshatra-chakram-${V}-macos.dmg" docs/downloads/
           cp "../artifacts/windows-exe-${V}/nakshatra-chakram-${V}-windows.exe" docs/downloads/
           printf '%s\n' "{" \
-            "  \"appName\": \"Nakshatra Chakram\"," \
+            "  \"appName\": \"Nakshatra\"," \
             "  \"tagline\": \"Local Vedic birth chart and nakshatra wheel — your data stays on your computer.\"," \
             "  \"version\": \"${V}\"," \
             "  \"downloadMac\": \"${SITE}/downloads/nakshatra-chakram-${V}-macos.dmg\"," \

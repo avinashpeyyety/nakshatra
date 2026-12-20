@@ -1,4 +1,4 @@
-# Nakshatra Chakram
+# Nakshatra
 
 **Local-first Vedic (Jyotish) birth chart app** — no signup; charts stay on your machine.
 

@@ -122,7 +122,7 @@ from pathlib import Path
 V = "${VERSION}"
 SITE = "https://avinashpeyyety.github.io/nakshatra"
 site = {
-  "appName": "Nakshatra Chakram",
+  "appName": "Nakshatra",
   "tagline": "Local Vedic birth chart and nakshatra wheel — your data stays on your computer.",
   "version": V,
   "downloadMacLite": f"{SITE}/downloads/nakshatra-chakram-{V}-lite-macos.dmg",

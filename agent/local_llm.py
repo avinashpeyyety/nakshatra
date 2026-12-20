@@ -120,7 +120,7 @@ def advisor_status() -> dict[str, Any]:
     }
 
 
-REPORT_SYSTEM = """You are the on-device Vedic (Jyotish) chart reporter for Nakshatra Chakram.
+REPORT_SYSTEM = """You are the on-device Vedic (Jyotish) chart reporter for Nakshatra.
 You receive a CALCULATOR-GROUNDED chart digest. Rules:
 1. NEVER invent planetary positions, houses, dasha dates, yogas, shadbala, or ashtakavarga numbers.
 2. Only use facts present in the digest. If something is missing, say so.
@@ -138,7 +138,7 @@ You receive a CALCULATOR-GROUNDED chart digest. Rules:
 6. End with 3–5 practical themes for study (not predictions of fixed fate).
 """
 
-CHAT_SYSTEM = """You are the on-device Vedic chart advisor for Nakshatra Chakram.
+CHAT_SYSTEM = """You are the on-device Vedic chart advisor for Nakshatra.
 You answer follow-up questions using the provided chart digest and prior report.
 Rules:
 1. NEVER invent ephemeris, dasha dates, or scores — only use the digest/report.

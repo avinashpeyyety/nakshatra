@@ -31,7 +31,7 @@ After any code/docs change: commit → `./scripts/ship_iterate.sh` (push + **lit
 ### Do (preferred path)
 
 - [ ] **Thin Advisor app** + **first-run model manager**: download weights into  
-      `~/Library/Application Support/Nakshatra Chakram Advisor/models/`  
+      `~/Library/Application Support/Nakshatra Advisor/models/`  
       (checksum + version pin; progress UI; then offline)
 - [ ] Host weights **outside** git/Pages — GitHub Releases, Hugging Face, or CDN
 - [ ] Pick runtime: **MLX** (macOS Apple Silicon first) and/or **llama.cpp** (Win parity)

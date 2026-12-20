@@ -2,7 +2,7 @@
 # Build desktop release artifacts (nakshatra repo).
 # Usage: ./scripts/package_desktop.sh [VERSION] [lite|advisor]
 #
-# macOS: Nakshatra Chakram.app + .dmg (standard install; ad-hoc signed)
+# macOS: Nakshatra.app + .dmg (standard install; ad-hoc signed)
 # Windows: zip with run-windows.bat (build on Windows)
 set -euo pipefail
 
@@ -22,9 +22,9 @@ if [[ -z "$VERSION" ]]; then
   fi
 fi
 
-APP_NAME="Nakshatra Chakram"
+APP_NAME="Nakshatra"
 if [[ "$EDITION" == "advisor" ]]; then
-  APP_NAME="Nakshatra Chakram Advisor"
+  APP_NAME="Nakshatra Advisor"
 fi
 BUNDLE_ID="com.avinashpeyyety.nakshatra-chakram"
 DIST="$ROOT/dist"
@@ -60,9 +60,9 @@ export NAKSHATRA_ADMIN=0
 export NAKSHATRA_EDITION=${EDITION}
 
 APP_ROOT="\$(cd "\$(dirname "\$0")/../Resources/app" && pwd)"
-SUPPORT_DIR="\${HOME}/Library/Application Support/Nakshatra Chakram"
+SUPPORT_DIR="\${HOME}/Library/Application Support/Nakshatra"
 if [[ "${EDITION}" == "advisor" ]]; then
-  SUPPORT_DIR="\${HOME}/Library/Application Support/Nakshatra Chakram Advisor"
+  SUPPORT_DIR="\${HOME}/Library/Application Support/Nakshatra Advisor"
 fi
 VENV_DIR="\${SUPPORT_DIR}/venv"
 LOG_FILE="\${SUPPORT_DIR}/launcher.log"
@@ -98,7 +98,7 @@ for candidate in \\
 done
 
 if [[ -z "\$PY" ]]; then
-  osascript -e 'display alert "Python 3.10+ required" message "Install Python 3.11 or 3.12 from https://www.python.org/downloads/, then open Nakshatra Chakram again."' 2>/dev/null \\
+  osascript -e 'display alert "Python 3.10+ required" message "Install Python 3.11 or 3.12 from https://www.python.org/downloads/, then open Nakshatra again."' 2>/dev/null \\
     || echo "Install Python 3.10+ from https://www.python.org/downloads/"
   exit 1
 fi
@@ -109,7 +109,7 @@ venv_ok() {
 }
 
 if ! venv_ok; then
-  osascript -e 'display notification "First launch: installing dependencies (a few minutes)…" with title "Nakshatra Chakram"' 2>/dev/null || true
+  osascript -e 'display notification "First launch: installing dependencies (a few minutes)…" with title "Nakshatra"' 2>/dev/null || true
   rm -rf "\$VENV_DIR"
   "\$PY" -m venv "\$VENV_DIR"
   "\${VENV_DIR}/bin/pip" install -q -r requirements.txt
@@ -131,13 +131,13 @@ for _ in \$(seq 1 90); do
     exit 0
   fi
   if ! kill -0 "\$PID" 2>/dev/null; then
-    osascript -e 'display alert "Nakshatra Chakram failed to start" message "See launcher.log in Application Support."' 2>/dev/null || true
+    osascript -e 'display alert "Nakshatra failed to start" message "See launcher.log in Application Support."' 2>/dev/null || true
     exit 1
   fi
   sleep 2
 done
 
-osascript -e 'display alert "Nakshatra Chakram is still starting" message "Wait a minute and open http://127.0.0.1:8765 in your browser."' 2>/dev/null || true
+osascript -e 'display alert "Nakshatra is still starting" message "Wait a minute and open http://127.0.0.1:8765 in your browser."' 2>/dev/null || true
 open "\$URL" 2>/dev/null || true
 wait "\$PID"
 LAUNCH
@@ -185,11 +185,11 @@ PLIST
     mkdir -p "$DMG_STAGE"
     cp -R "$APP_DIR" "$DMG_STAGE/"
     ln -s /Applications "$DMG_STAGE/Applications"
-    cat > "$DMG_STAGE/Install Nakshatra Chakram.txt" << README
-Nakshatra Chakram v${VERSION}
+    cat > "$DMG_STAGE/Install Nakshatra.txt" << README
+Nakshatra v${VERSION}
 ============================
 
-1. Drag "Nakshatra Chakram.app" to the Applications folder.
+1. Drag "Nakshatra.app" to the Applications folder.
 2. Open it from Applications (not from the DMG).
 
 First launch needs Python 3.10+ on your Mac and will install dependencies once.
@@ -200,7 +200,7 @@ If macOS says the app cannot be opened:
 
 Requires network on first run only (pip install). Charts stay local after that.
 
-Uninstall: delete Nakshatra Chakram.app from Applications.
+Uninstall: delete Nakshatra.app from Applications.
 README
 
     DMG_OUT="$DIST/nakshatra-chakram-${VERSION}-${EDITION}-macos.dmg"

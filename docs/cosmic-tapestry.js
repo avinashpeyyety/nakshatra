@@ -1,5 +1,5 @@
 /**
- * Nakshatra Chakram — Living Celestial Zodiac Constellation Tapestry
+ * Nakshatra — Living Celestial Zodiac Constellation Tapestry
  *
  * Renders a full-viewport slowly revolving astronomical tapestry of all 12 Zodiac
  * constellations (authentic iconic star asterisms, gossamer starlight filaments,

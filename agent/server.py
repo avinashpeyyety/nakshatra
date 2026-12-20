@@ -69,7 +69,7 @@ async def lifespan(app: FastAPI):
         stop_scheduler()
 
 
-app = FastAPI(title="Nakshatra Chakram", lifespan=lifespan)
+app = FastAPI(title="Nakshatra", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -1523,12 +1523,12 @@ if __name__ == "__main__":
             ssl_certfile = str(c)
             ssl_keyfile = str(k)
         scheme = "https"
-        print(f"\n  Nakshatra Chakram → {scheme}://{args.host}:{port}")
+        print(f"\n  Nakshatra → {scheme}://{args.host}:{port}")
         print(f"  TLS cert: {ssl_certfile}")
         print("  (self-signed — browser may warn; proceed for local dev)\n")
     else:
         scheme = "http"
-        print(f"\n  Nakshatra Chakram → {scheme}://{args.host}:{port}\n")
+        print(f"\n  Nakshatra → {scheme}://{args.host}:{port}\n")
 
     uvicorn.run(
         "agent.server:app",

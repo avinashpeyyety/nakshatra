@@ -1,5 +1,5 @@
 /**
- * Nakshatra Chakram — Tabla & Tanpura Cosmic Ambience + Transit Sound Synthesizer
+ * Nakshatra — Tabla & Tanpura Cosmic Ambience + Transit Sound Synthesizer
  *
  * Synthesizes 100% locally via Web Audio API:
  *   - 4-String Classical Tanpura (Pa A2 -> Sa' D3 -> Sa' D3 -> Kharaj Sa D2) with warm jawari bloom

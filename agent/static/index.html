@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nakshatra Chakram</title>
+  <title>Nakshatra</title>
   <link href="/static/fonts/fonts.css" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -946,7 +946,7 @@
 
   <header>
     <div class="mandala">🪐</div>
-    <h1>Nakshatra Chakram</h1>
+    <h1>Nakshatra</h1>
     <p>Sidereal &amp; Tropical • Ayanamsa Selector • 27 Nakshatras • Wheel + Depths • Whole Sign Houses</p>
   </header>
 
@@ -1276,7 +1276,7 @@
         </div>
         <div class="field" style="grid-column:1/-1">
           <label for="emailFromName">From name</label>
-          <input type="text" id="emailFromName" value="Nakshatra Chakram" />
+          <input type="text" id="emailFromName" value="Nakshatra" />
         </div>
       </div>
       <div class="btn-row" style="margin-top:8px;align-items:center;flex-wrap:wrap;gap:12px">
@@ -2377,7 +2377,7 @@ async function refreshJobsUI() {
     const emailData = await emailRes.json();
 
     document.getElementById('emailTo').value = emailData.to || '';
-    document.getElementById('emailFromName').value = emailData.from_name || 'Nakshatra Chakram';
+    document.getElementById('emailFromName').value = emailData.from_name || 'Nakshatra';
     document.getElementById('emailEnabled').checked = !!emailData.enabled;
     document.getElementById('emailMajorOnly').checked = emailData.notify_major_only !== false;
     const smtpEl = document.getElementById('smtpStatus');
@@ -3114,7 +3114,7 @@ async function saveEmailSettings() {
     enabled: document.getElementById('emailEnabled').checked,
     to: document.getElementById('emailTo').value.trim(),
     notify_major_only: document.getElementById('emailMajorOnly').checked,
-    from_name: document.getElementById('emailFromName').value.trim() || 'Nakshatra Chakram',
+    from_name: document.getElementById('emailFromName').value.trim() || 'Nakshatra',
   };
   const res = await fetch('/api/email/settings', {
     method: 'PUT',
@@ -4082,7 +4082,7 @@ function exportWheelSVG() {
   const meta = lastBirthDetails || {};
   const clone = svg.cloneNode(true);
   // Add a small title/metadata comment for the standalone file
-  const title = `Nakshatra Chakram — ${meta.date || ''} ${meta.time || ''} @ ${meta.place || ''}`;
+  const title = `Nakshatra — ${meta.date || ''} ${meta.time || ''} @ ${meta.place || ''}`;
   const comment = document.createComment(` ${title} | Exported ${new Date().toISOString()} `);
   clone.insertBefore(comment, clone.firstChild);
 

@@ -250,7 +250,7 @@ def _lookup_offline(place: str) -> tuple[float, float, str] | None:
 def _geocode_nominatim(place: str) -> tuple[float, float]:
     from geopy.geocoders import Nominatim
 
-    geolocator = Nominatim(user_agent="nakshatra_chakram_local_v1", timeout=10)
+    geolocator = Nominatim(user_agent="nakshatra_local_v1", timeout=10)
     location = geolocator.geocode(place)
     if not location:
         raise ValueError(f"Could not find '{place}' via online geocoder.")

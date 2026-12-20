@@ -1,5 +1,5 @@
 /**
- * Nakshatra Chakram — Built-In High-Precision Sidereal Astronomical & Jyotish Engine
+ * Nakshatra — Built-In High-Precision Sidereal Astronomical & Jyotish Engine
  *
  * Zero external dependencies. Runs 100% locally in the browser at 60 FPS.
  * Supports:

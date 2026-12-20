@@ -617,36 +617,12 @@ def get_shashtiamsa_d60_sign(sidereal_deg: float) -> int:
 def calculate_ashtakavarga(positions: dict[str, float], lagna_rasi_idx: int) -> tuple[dict, list[int]]:
     """
     Compute Bhinnashtakavarga (per planet) and Sarvashtakavarga (total per sign).
-    Returns (bav_dict, sarva_list):
-      bav_dict  → {planet: [score0..score11]}
-      sarva_list→ [total_score0..total_score11]  (sum across 7 planets)
+    Uses classical BPHS ch. 66 tables (totals 48, 49, 39, 54, 56, 52, 39; SAV = 337).
     """
-    sources = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Lagna"]
+    from agent.ashtakavarga import compute_ashtakavarga_full
 
-    source_signs: dict[str, int] = {}
-    for s in sources:
-        if s == "Lagna":
-            source_signs["Lagna"] = lagna_rasi_idx
-        elif s in positions:
-            source_signs[s] = int(positions[s] / 30.0) % 12
-
-    bav: dict[str, list[int]] = {}
-    sarva = [0] * 12
-
-    for planet, source_table in ASHTAKAVARGA_TABLE.items():
-        scores = [0] * 12
-        for source, benefic_houses in source_table.items():
-            if source not in source_signs:
-                continue
-            src_sign = source_signs[source]
-            for h in benefic_houses:
-                target = (src_sign + h - 1) % 12
-                scores[target] += 1
-        bav[planet] = scores
-        for i in range(12):
-            sarva[i] += scores[i]
-
-    return bav, sarva
+    full = compute_ashtakavarga_full(positions, lagna_rasi_idx)
+    return full["bav"], full["sav"]
 
 
 # ---------------------------------------------------------------------------
@@ -1871,8 +1847,13 @@ def calculate_chart(
     d45_signs = {p: get_akshavedamsa_d45_sign(deg) for p, deg in positions.items()}
     d60_signs = {p: get_shashtiamsa_d60_sign(deg) for p, deg in positions.items()}
 
-    # Ashtakavarga
-    bav, sarva = calculate_ashtakavarga(positions, lagna_rasi_idx)
+    # Ashtakavarga (BAV/SAV + reductions + prosperity + Vittya/Teertha)
+    from agent.ashtakavarga import compute_ashtakavarga_full
+
+    ashtakavarga = compute_ashtakavarga_full(
+        positions, lagna_rasi_idx, thresholds=cfg.ashtakavarga_thresholds
+    )
+    bav, sarva = ashtakavarga["bav"], ashtakavarga["sav"]
 
     # Yoga detection
     yogas = detect_yogas(positions, dignity_map, lagna_rasi_idx)
@@ -1936,6 +1917,7 @@ def calculate_chart(
         "d60_signs":     d60_signs,
         "bav":           bav,
         "sarva":         sarva,
+        "ashtakavarga":  ashtakavarga,
         "yogas":         yogas,
         "dasha":          dasha,
         "chara_dasha":    chara_dasha,

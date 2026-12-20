@@ -312,7 +312,12 @@ class BirthDetails(BaseModel):
     date: str   # YYYY-MM-DD
     time: str   # HH:MM
     place: str
-    ayanamsa: str = "lahiri"  # lahiri, raman, krishnamurti, tropical (no ayanamsa)  # lahiri, raman, krishnamurti, tropical (no correction / sayana)
+    ayanamsa: str = "lahiri"          # lahiri, raman, krishnamurti, tropical
+    node_type: str = "mean"           # mean | true
+    house_system: str = "whole_sign"  # whole_sign | sripati | equal_bhava
+    year_length_days: float = 365.25  # 365.25 | 365.2425 | 360.0
+    karaka_scheme: int = 7            # 7 | 8
+    include_remedies: bool = False    # optional, off by default
 
 
 class TransitDialAlertsRequest(BaseModel):
@@ -697,8 +702,21 @@ async def transit_dial_alerts(body: TransitDialAlertsRequest):
 @app.post("/calculate")
 async def calculate(details: BirthDetails):
     try:
-        result = calculate_chart(details.date, details.time, details.place, ayanamsa=details.ayanamsa)
+        from agent.reading_contract import build_reading_contract
+
+        result = calculate_chart(
+            details.date,
+            details.time,
+            details.place,
+            ayanamsa=details.ayanamsa,
+            node_type=details.node_type,
+            house_system=details.house_system,
+            year_length_days=details.year_length_days,
+            karaka_scheme=details.karaka_scheme,
+            include_remedies=details.include_remedies,
+        )
         gochara = result.get("gochara", {})
+        reading = build_reading_contract(result)
         return JSONResponse({
             "summary_html":  _render_summary(result, details),
             "dasha_html":    _render_dasha(result),
@@ -706,6 +724,8 @@ async def calculate(details: BirthDetails):
             "gochara_html":  _render_gochara(result),
             "ashtak_html":   _render_ashtakavarga(result),
             "shadbala_html": _render_shadbala(result),
+            "reading":       reading,
+            "disclaimer":    reading["disclaimer"],
             "wheel_data": {
                 "positions":          result["positions"],
                 "retrograde":         result["retrograde"],

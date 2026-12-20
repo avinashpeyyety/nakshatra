@@ -995,6 +995,45 @@
           <option value="tropical">Tropical (no ayanamsa / Sayana)</option>
         </select>
       </div>
+      <div class="field">
+        <label for="nodeType">Lunar Nodes</label>
+        <select id="nodeType">
+          <option value="mean" selected>Mean Nodes (default)</option>
+          <option value="true">True Nodes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="houseSystem">House System</label>
+        <select id="houseSystem">
+          <option value="whole_sign" selected>Whole-Sign (default)</option>
+          <option value="sripati">Sripati Bhava Chalit overlay</option>
+          <option value="equal_bhava">Equal Bhava Chalit overlay</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dashaYearLen">Dasha Year Length</label>
+        <select id="dashaYearLen">
+          <option value="365.25" selected>365.25 days (Julian default)</option>
+          <option value="365.2425">365.2425 days (Gregorian)</option>
+          <option value="360">360 days (Savana)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="karakaScheme">Chara Karaka Scheme</label>
+        <select id="karakaScheme">
+          <option value="7" selected>7 Karakas (default)</option>
+          <option value="8">8 Karakas (with Rahu)</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.8rem">
+          <input type="checkbox" id="includeRemedies" style="width:auto" />
+          Include optional traditional remedies (off by default; informational only)
+        </label>
+        <div id="readingDisclaimer" style="font-size:.72rem;color:#94a3b8;margin-top:6px;line-height:1.4">
+          This is an interpretive tradition. Nothing produced by this toolkit is medical, legal, psychological or financial advice, and no output should be presented as a certain prediction.
+        </div>
+      </div>
     </div>
     <div class="btn-row">
       <button class="btn-primary" id="calcBtn" onclick="calculate()">Calculate Chart</button>
@@ -3199,6 +3238,11 @@ async function calculate() {
   const pob  = document.getElementById('pob').value.trim();
   const ayanEl = document.getElementById('ayanamsa');
   const ayanamsa = ayanEl ? ayanEl.value : 'lahiri';
+  const nodeType = (document.getElementById('nodeType') || {}).value || 'mean';
+  const houseSystem = (document.getElementById('houseSystem') || {}).value || 'whole_sign';
+  const yearLen = parseFloat((document.getElementById('dashaYearLen') || {}).value || '365.25');
+  const karakaScheme = parseInt((document.getElementById('karakaScheme') || {}).value || '7', 10);
+  const includeRemedies = Boolean((document.getElementById('includeRemedies') || {}).checked);
   const btn  = document.getElementById('calcBtn');
 
   if (!dob || !tob || !pob) { setStatus('Please fill in all three fields.', 'error'); return; }
@@ -3212,7 +3256,12 @@ async function calculate() {
     const res  = await fetch('/calculate', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({date:dob, time:tob, place:pob, ayanamsa:ayanamsa})
+      body: JSON.stringify({
+        date:dob, time:tob, place:pob, ayanamsa:ayanamsa,
+        node_type:nodeType, house_system:houseSystem,
+        year_length_days:yearLen, karaka_scheme:karakaScheme,
+        include_remedies:includeRemedies
+      })
     });
     const data = await res.json();
 

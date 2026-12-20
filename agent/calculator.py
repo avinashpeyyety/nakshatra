@@ -1891,8 +1891,16 @@ def calculate_chart(
     # Chara Dasha (Jaimini)
     chara_dasha = get_chara_dasha(lagna_rasi_idx, birth_dt, chara_karakas=chara_karakas, positions=positions)
 
-    # Current transits + Gochara alerts
+    # Current transits + Gochara alerts + Vedha / Sade Sati phases / Double Transit (M11)
+    from agent.gochar import evaluate_gochar_vedha
+
     gochara = get_current_transits(positions, lagna_rasi_idx, sarva, ayanamsa_mode=mode)
+    now_jd = _jd_from_dt(datetime.utcnow())
+    now_t_pos = get_planet_positions_only(now_jd, ayanamsa_mode=mode)
+    natal_moon_sign = int(positions.get("Moon", 0.0) / 30.0) % 12
+    gochar_vedha = evaluate_gochar_vedha(
+        now_t_pos, natal_moon_sign, lagna_rasi_idx, bav=bav, sav=sarva
+    )
 
     # Dasha-period transit forecast (current + next Mahadasha)
     from agent.transit_filter import filter_forecast_events
@@ -1980,6 +1988,7 @@ def calculate_chart(
         "chara_dasha":    chara_dasha,
         "dasha_forecast": dasha_forecast,
         "gochara":        gochara,
+        "gochar_vedha":   gochar_vedha,
         "shadbala":       shadbala,
         "bhava_chalit":   bhava_chalit,
         "arudha_padas":   arudha_padas,

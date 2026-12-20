@@ -1896,6 +1896,14 @@ def calculate_chart(
         dasha_forecast_raw, positions, lagna_rasi_idx
     )
 
+    # Sripati Bhava Chalit overlay (M6)
+    from agent.house_systems import compute_bhava_chalit_overlay
+
+    chalit_sys = "equal_bhava" if cfg.house_system == "equal_bhava" else "sripati"
+    bhava_chalit = compute_bhava_chalit_overlay(
+        jd, lat, lon, ayanamsa_val, positions, lagna_rasi_idx, system=chalit_sys
+    )
+
     # Shadbala (6 balas) - uses vargas for Saptavargaja
     vargas_for_shadbala = {
         "d2_signs": d2_signs, "d3_signs": d3_signs, "d7_signs": d7_signs,
@@ -1946,6 +1954,7 @@ def calculate_chart(
         "dasha_forecast": dasha_forecast,
         "gochara":        gochara,
         "shadbala":       shadbala,
+        "bhava_chalit":   bhava_chalit,
         "lagna_rasi":    RASI_NAMES[lagna_rasi_idx],
         "ayanamsa_mode": ayan_display,
         "ayanamsa":      ayanamsa_val,

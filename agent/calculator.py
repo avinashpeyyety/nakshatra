@@ -1922,6 +1922,11 @@ def calculate_chart(
 
     karakas_detail = compute_karakas(positions, scheme=cfg.karaka_scheme, d9_signs=d9_signs)
 
+    # Backend Panchang with end times (M10)
+    from agent.panchang import compute_panchang
+
+    panchang = compute_panchang(jd, lat, lon, ayanamsa_mode=mode)
+
     # Shadbala (6 balas) - uses vargas for Saptavargaja
     vargas_for_shadbala = {
         "d2_signs": d2_signs, "d3_signs": d3_signs, "d7_signs": d7_signs,
@@ -1978,6 +1983,7 @@ def calculate_chart(
         "shadbala":       shadbala,
         "bhava_chalit":   bhava_chalit,
         "arudha_padas":   arudha_padas,
+        "panchang":       panchang,
         "lagna_rasi":    RASI_NAMES[lagna_rasi_idx],
         "ayanamsa_mode": ayan_display,
         "ayanamsa":      ayanamsa_val,

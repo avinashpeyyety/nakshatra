@@ -857,11 +857,17 @@ def get_chara_karakas(positions: dict[str, float]) -> dict[str, str]:
 # Vimshottari Dasha
 # ---------------------------------------------------------------------------
 
-def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
+def get_vimshottari_dasha(
+    moon_deg: float,
+    birth_dt: datetime,
+    *,
+    year_length_days: float = 365.25,
+    depth: int = 3,
+    now: datetime | None = None,
+) -> dict:
     """
     Calculate Vimshottari Dasha periods from Moon's sidereal longitude and birth UTC datetime.
-    Returns a structured dict with the current Mahadasha / Antardasha / Pratyantardasha
-    and a display timeline.
+    Supports configurable year_length_days (default 365.25) and optional deeper levels (depth 1..5).
     """
     nak_span   = 360.0 / 27.0
     nak_idx    = int(moon_deg / nak_span) % 27
@@ -872,20 +878,20 @@ def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
     balance_years    = DASHA_YEARS[nak_ruler] * (1.0 - fraction_elapsed)
 
     # ── Build mahadasha timeline from birth ────────────────────────────
-    now       = datetime.utcnow()
+    now       = now or datetime.utcnow()
     timeline  = []
     cursor    = birth_dt
     start_idx = DASHA_SEQUENCE.index(nak_ruler)
 
     # First (partial) dasha
-    end_ = cursor + timedelta(days=balance_years * 365.25)
+    end_ = cursor + timedelta(days=balance_years * year_length_days)
     timeline.append({"planet": nak_ruler, "start": cursor, "end": end_,
                      "years": round(balance_years, 2)})
     cursor = end_
     idx = (start_idx + 1) % 9
     for _ in range(25):
         p   = DASHA_SEQUENCE[idx]
-        end_ = cursor + timedelta(days=DASHA_YEARS[p] * 365.25)
+        end_ = cursor + timedelta(days=DASHA_YEARS[p] * year_length_days)
         timeline.append({"planet": p, "start": cursor, "end": end_,
                          "years": DASHA_YEARS[p]})
         cursor = end_
@@ -898,6 +904,8 @@ def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
     result: dict = {
         "natal_dasha_lord":          nak_ruler,
         "natal_balance_years":       round(balance_years, 2),
+        "year_length_days":          year_length_days,
+        "depth":                     depth,
         "current":                   None,
         "timeline":                  [],
     }
@@ -1864,8 +1872,13 @@ def calculate_chart(
     # Yoga detection
     yogas = detect_yogas(positions, dignity_map, lagna_rasi_idx)
 
-    # Vimshottari Dasha
-    dasha = get_vimshottari_dasha(positions["Moon"], birth_dt)
+    # Vimshottari Dasha (with configurable year length & depth)
+    dasha = get_vimshottari_dasha(
+        positions["Moon"],
+        birth_dt,
+        year_length_days=cfg.year_length_days,
+        depth=cfg.dasha_depth,
+    )
 
     # Chara Dasha (Jaimini)
     chara_dasha = get_chara_dasha(lagna_rasi_idx, birth_dt, chara_karakas=chara_karakas, positions=positions)

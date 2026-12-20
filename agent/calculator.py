@@ -1904,6 +1904,11 @@ def calculate_chart(
         jd, lat, lon, ayanamsa_val, positions, lagna_rasi_idx, system=chalit_sys
     )
 
+    # Arudha Padas A1-A12 (M7)
+    from agent.arudha import compute_arudha_padas
+
+    arudha_padas = compute_arudha_padas(positions, lagna_rasi_idx)
+
     # Shadbala (6 balas) - uses vargas for Saptavargaja
     vargas_for_shadbala = {
         "d2_signs": d2_signs, "d3_signs": d3_signs, "d7_signs": d7_signs,
@@ -1955,6 +1960,7 @@ def calculate_chart(
         "gochara":        gochara,
         "shadbala":       shadbala,
         "bhava_chalit":   bhava_chalit,
+        "arudha_padas":   arudha_padas,
         "lagna_rasi":    RASI_NAMES[lagna_rasi_idx],
         "ayanamsa_mode": ayan_display,
         "ayanamsa":      ayanamsa_val,

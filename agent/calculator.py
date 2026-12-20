@@ -232,9 +232,16 @@ def birth_to_jd(date_str: str, time_str: str, lat: float, lon: float, tz_name: s
 # Planetary positions
 # ---------------------------------------------------------------------------
 
-def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int | None = None) -> tuple[dict[str, float], dict[str, bool], dict[str, float], float]:
+def get_sidereal_positions(
+    jd: float,
+    lat: float,
+    lon: float,
+    ayanamsa_mode: int | None = None,
+    node_type: str = "mean",
+) -> tuple[dict[str, float], dict[str, bool], dict[str, float], float]:
     """Return (positions, retrograde_flags, speeds, ayanamsa_value) for planets + Lagna.
     ayanamsa_mode: swisseph SIDM_* constant, or None for tropical / no ayanamsa correction (Sayana).
+    node_type: 'mean' (default, swe.MEAN_NODE) or 'true' (swe.TRUE_NODE).
     """
     is_tropical = ayanamsa_mode is None
     if not is_tropical:
@@ -244,6 +251,7 @@ def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int
         flags = swe.FLG_SPEED  # tropical: no sidereal flag, no set_sid_mode
 
     # FLG_SPEED needed for retrograde and cheshta (even in tropical)
+    use_true_node = str(node_type or "mean").lower().strip() == "true"
 
     planet_ids = {
         "Sun":     swe.SUN,
@@ -253,7 +261,7 @@ def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int
         "Mars":    swe.MARS,
         "Jupiter": swe.JUPITER,
         "Saturn":  swe.SATURN,
-        "Rahu":    swe.MEAN_NODE,
+        "Rahu":    swe.TRUE_NODE if use_true_node else swe.MEAN_NODE,
     }
 
     positions:  dict[str, float] = {}
@@ -265,11 +273,14 @@ def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int
         retrograde[name] = result[3] < 0   # longitude speed < 0 → retrograde
         speeds[name] = result[3]  # daily motion in degrees
 
-    # Ketu — always retrograde (moves with mean Rahu)
+    # Ketu — always 180° opposite Rahu
     positions["Ketu"]  = (positions["Rahu"] + 180.0) % 360.0
-    retrograde["Ketu"] = True
-    retrograde["Rahu"] = True   # mean node always retrograde
-    speeds["Ketu"] = -speeds["Rahu"]  # opposite
+    if not use_true_node:
+        retrograde["Rahu"] = True   # mean node always retrograde
+        retrograde["Ketu"] = True
+    else:
+        retrograde["Ketu"] = retrograde["Rahu"]
+    speeds["Ketu"] = speeds["Rahu"]
 
     # Lagna
     _, ascmc = swe.houses(jd, lat, lon, b'P')
@@ -1774,25 +1785,41 @@ def get_current_transits(natal_positions: dict[str, float],
 # Main chart calculation
 # ---------------------------------------------------------------------------
 
-def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "lahiri") -> dict:
-    """Calculate chart with optional ayanamsa: 'lahiri' (default), 'raman', 'krishnamurti', 'tropical'.
-    'tropical' (or 'sayana'/'none') means no ayanamsa correction — pure tropical / Sayana positions.
-    """
+def calculate_chart(
+    date_str: str,
+    time_str: str,
+    place: str,
+    ayanamsa: str = "lahiri",
+    *,
+    settings: "ToolkitSettings | dict | None" = None,
+    node_type: str | None = None,
+    house_system: str | None = None,
+    year_length_days: float | None = None,
+    karaka_scheme: int | None = None,
+    include_remedies: bool | None = None,
+) -> dict:
+    """Calculate chart with configurable toolkit settings (recorded on every output)."""
+    from agent.toolkit_settings import STANDARD_DISCLAIMER, ToolkitSettings
+
+    cfg = ToolkitSettings.from_kwargs(
+        settings,
+        ayanamsa=ayanamsa if settings is None else None,
+        node_type=node_type,
+        house_system=house_system,
+        year_length_days=year_length_days,
+        karaka_scheme=karaka_scheme,
+        include_remedies=include_remedies,
+    )
     lat, lon    = geocode_place(place)
     tz_name     = get_timezone_name(lat, lon)
     jd, birth_dt = birth_to_jd(date_str, time_str, lat, lon, tz_name)
 
-    AYANAMSA_MAP = {
-        "lahiri": swe.SIDM_LAHIRI,
-        "raman": swe.SIDM_RAMAN,
-        "krishnamurti": swe.SIDM_KRISHNAMURTI,
-        # Add more as needed, e.g. "fagan_bradley": swe.SIDM_FAGAN_BRADLEY
-    }
+    mode = _resolve_ayanamsa_mode(cfg.ayanamsa)
+    ayan_display = "tropical" if mode is None else cfg.ayanamsa
 
-    mode = _resolve_ayanamsa_mode(ayanamsa)
-    ayan_display = "tropical" if mode is None else (ayanamsa or "lahiri").lower().strip()
-
-    positions, retrograde, speeds, ayanamsa_val = get_sidereal_positions(jd, lat, lon, ayanamsa_mode=mode)
+    positions, retrograde, speeds, ayanamsa_val = get_sidereal_positions(
+        jd, lat, lon, ayanamsa_mode=mode, node_type=cfg.node_type
+    )
 
     if mode is None:
         ayanamsa_val = 0.0
@@ -2003,6 +2030,10 @@ def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "l
         "lagna_rasi":    RASI_NAMES[lagna_rasi_idx],
         "ayanamsa_mode": ayan_display,
         "ayanamsa":      ayanamsa_val,
+        "settings":      cfg.to_dict(),
+        "conventions":   cfg.conventions_dict(),
+        "verify_flags":  cfg.verify_flags(),
+        "disclaimer":    STANDARD_DISCLAIMER,
         "lat":           lat,
         "lon":           lon,
         "tz":            tz_name,

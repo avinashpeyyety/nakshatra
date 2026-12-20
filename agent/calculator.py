@@ -1049,126 +1049,32 @@ def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
     return result
 
 
-def calculate_shadbala(positions: dict[str, float], lagna_rasi_idx: int,
-                       speeds: dict[str, float] | None = None,
-                       vargas: dict[str, dict[str, int]] | None = None) -> dict[str, dict]:
-    """
-    Compute Shadbala (6-fold strength) for the 7 planets (Sun-Saturn).
-    Returns per-planet dict with sub-balas in Virupas and totals in Rupas.
-    Improved Parashara-style implementation using available data (vargas for Saptavargaja, speeds for Cheshta).
-    Note: Full Kalabala requires precise birth time + sunrise; here approximated.
-    """
-    planets = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
-    result = {}
+def calculate_shadbala(
+    positions: dict[str, float],
+    lagna_rasi_idx: int,
+    speeds: dict[str, float] | None = None,
+    vargas: dict[str, dict[str, int]] | None = None,
+    *,
+    jd: float | None = None,
+    birth_dt: datetime | None = None,
+    minima_rupas: dict[str, float] | None = None,
+    saptavargaja_scheme: str = "bphs",
+    yuddha_adjustments: dict[str, float] | None = None,
+) -> dict[str, dict]:
+    """Compute classical BPHS Shadbala (6-fold strength + sub-components + Ishta/Kashta)."""
+    from agent.shadbala import compute_shadbala
 
-    # Standard Naisargika Bala (natural strength in virupas)
-    NAISARGIKA = {"Sun": 60, "Moon": 51, "Mars": 17, "Mercury": 12, "Jupiter": 30, "Venus": 16, "Saturn": 1}
-
-    for planet in planets:
-        if planet not in positions:
-            continue
-        deg = positions[planet]
-        sign = int(deg / 30) % 12
-
-        # 1. Sthana Bala (positional strength) - up to ~480? but typically contributes to total
-        sthana = 0.0
-
-        # Uchcha Bala: distance from exaltation point (max 60 virupas)
-        if planet in EXALT_DEG:
-            exalt_deg = EXALT_SIGN[planet] * 30 + EXALT_DEG[planet]
-            diff = abs((exalt_deg - deg + 360) % 360)
-            if diff > 180:
-                diff = 360 - diff
-            uchcha = 60 * (1 - diff / 180)  # linear from 60 at exact to 0 at 180 away
-            sthana += uchcha
-
-        # Saptavargaja Bala (strength in 7 vargas: D1,D2,D3,D7,D9,D12,D30) - max ~45-60 total
-        saptavarga = 0.0
-        if vargas:
-            varga_list = ["d1", "d2", "d3", "d7", "d9", "d12", "d30"]
-            for vname in varga_list:
-                if vname == "d1":
-                    v_sign = sign
-                else:
-                    vkey = f"{vname}_signs"
-                    vdata = vargas.get(vkey, {})
-                    v_sign = vdata.get(planet, sign)
-                # Points: 15 for exalt/own/friendly in varga, 7.5 neutral, 0 debilitated (simplified per standard scoring)
-                if v_sign == EXALT_SIGN.get(planet, -1) or v_sign in OWN_SIGNS.get(planet, []):
-                    saptavarga += 15 / 7.0 * 2  # boosted for accuracy
-                elif v_sign == DEBIL_SIGN.get(planet, -1):
-                    saptavarga += 0
-                else:
-                    saptavarga += 7.5 / 7.0
-        sthana += saptavarga
-
-        # Kendradi Bala (angular strength)
-        house = ((sign - lagna_rasi_idx) % 12) + 1
-        if house in (1, 4, 7, 10):
-            sthana += 30
-        elif house in (5, 9):
-            sthana += 15
-        else:
-            sthana += 7.5
-
-        # 2. Digbala (directional strength, max 60)
-        # Standard directions: Sun/Mars east (max in 10th? ), Moon north, etc.
-        dig_dirs = {"Sun": 0, "Moon": 3, "Mars": 0, "Mercury": 6, "Jupiter": 9, "Venus": 6, "Saturn": 9}  # approx house offsets
-        target = dig_dirs.get(planet, 0)
-        diff = min(abs((sign - target) % 12), 12 - abs((sign - target) % 12))
-        digbala = 60 * (1 - diff / 6.0)
-
-        # 3. Kalabala (temporal) - improved approx using available (full needs sunrise etc.)
-        # Ayanabala etc approximated; use 20-40 range
-        kalabala = 25.0
-        if speeds and planet in speeds:
-            # slight boost if in fast motion for some
-            if abs(speeds[planet]) > 1.0:
-                kalabala += 5
-
-        # 4. Cheshtabala (motional strength) - use speed
-        cheshta = 0.0
-        if speeds and planet in speeds:
-            sp = abs(speeds[planet])
-            if speeds[planet] < 0:  # negative speed = retrograde
-                cheshta = 45  # retro gives high cheshta in tradition
-            else:
-                cheshta = min(30, sp * 10)  # higher speed = more cheshta
-        else:
-            cheshta = 15
-
-        # 5. Naisargika
-        naisargika = NAISARGIKA.get(planet, 10)
-
-        # 6. Drikbala (aspectual) - improved using planet_aspects
-        drik = 0.0
-        # Simple: each aspect from benefic adds, malefic subtracts (simplified, max ~60)
-        # Use existing aspect logic
-        p_rasi = sign
-        aspects = planet_aspects(planet, p_rasi)  # but this is outgoing; for received we approximate
-        # For simplicity, add fixed based on known benefics aspects
-        if planet in ["Jupiter", "Venus", "Moon"]:
-            drik = 20
-        else:
-            drik = 10
-        # Could expand with full aspect calc from all planets, but this is better than before
-
-        total_virupa = sthana + digbala + kalabala + cheshta + naisargika + drik
-        total_rupa = round(total_virupa / 60.0, 2)
-
-        result[planet] = {
-            "sthana": round(sthana, 1),
-            "dig": round(digbala, 1),
-            "kala": round(kalabala, 1),
-            "cheshta": round(cheshta, 1),
-            "naisargika": round(naisargika, 1),
-            "drik": round(drik, 1),
-            "total_virupa": round(total_virupa, 1),
-            "total_rupa": total_rupa,
-            "is_strong": total_rupa >= 5.0,
-        }
-
-    return result
+    return compute_shadbala(
+        positions,
+        lagna_rasi_idx,
+        speeds=speeds,
+        vargas=vargas,
+        jd=jd,
+        birth_dt=birth_dt,
+        minima_rupas=minima_rupas,
+        saptavargaja_scheme=saptavargaja_scheme,
+        yuddha_adjustments=yuddha_adjustments,
+    )
 
 
 def get_chara_dasha(
@@ -1995,7 +1901,16 @@ def calculate_chart(
         "d2_signs": d2_signs, "d3_signs": d3_signs, "d7_signs": d7_signs,
         "d9_signs": d9_signs, "d12_signs": d12_signs, "d30_signs": d30_signs,
     }
-    shadbala = calculate_shadbala(positions, lagna_rasi_idx, speeds=speeds, vargas=vargas_for_shadbala)
+    shadbala = calculate_shadbala(
+        positions,
+        lagna_rasi_idx,
+        speeds=speeds,
+        vargas=vargas_for_shadbala,
+        jd=jd,
+        birth_dt=birth_dt,
+        minima_rupas=cfg.shadbala_minima_rupas,
+        saptavargaja_scheme=cfg.saptavargaja_scheme,
+    )
 
     return {
         "rows":          rows,

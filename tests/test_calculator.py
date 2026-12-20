@@ -130,8 +130,8 @@ def test_golden_values_for_sample():
     # Vargas for Lagna
     assert result["d3_signs"]["Lagna"] == 8
     assert result["d10_signs"]["Lagna"] == 9
-    # Shadbala
-    assert abs(result["shadbala"]["Jupiter"]["total_rupa"] - 2.87) < 0.1
+    # Shadbala (classical BPHS 27 formula)
+    assert abs(result["shadbala"]["Jupiter"]["total_rupa"] - 6.53) < 0.25
     # BAV
     assert result["bav"]["Jupiter"][0] == 5
     # Ashtakavarga Sarva total approx

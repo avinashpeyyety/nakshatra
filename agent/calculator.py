@@ -1822,6 +1822,12 @@ def calculate_chart(
     combust_map   = {p: is_combust(p, deg, sun_deg)      for p, deg in positions.items()}
     chara_karakas = get_chara_karakas(positions)
 
+    # Shodashavarga (16 BPHS divisional charts) + Vimshopaka + Vargottama
+    from agent.vargas import compute_all_shodashavarga, compute_vargottama, compute_vimshopaka
+
+    shodashavarga = compute_all_shodashavarga(positions)
+    vimshopaka = compute_vimshopaka(positions, shodashavarga)
+    vargottama = compute_vargottama(shodashavarga)
     # Navamsa D9 sign per planet
     d9_signs = {p: get_navamsa_sign(deg) for p, deg in positions.items()}
 
@@ -1915,6 +1921,9 @@ def calculate_chart(
         "d40_signs":     d40_signs,
         "d45_signs":     d45_signs,
         "d60_signs":     d60_signs,
+        "vargas":        shodashavarga,
+        "vimshopaka":    vimshopaka,
+        "vargottama":    vargottama,
         "bav":           bav,
         "sarva":         sarva,
         "ashtakavarga":  ashtakavarga,

@@ -826,15 +826,20 @@ def get_dignity(planet: str, sidereal_deg: float) -> str | None:
     return None
 
 
-def is_combust(planet: str, planet_deg: float, sun_deg: float) -> bool:
-    """Return True if planet is within combustion orb of the Sun."""
-    if planet in ("Sun", "Rahu", "Ketu", "Lagna"):
-        return False
-    orb = COMBUST_ORBS.get(planet, 10)
-    diff = abs(planet_deg - sun_deg)
-    if diff > 180:
-        diff = 360 - diff
-    return diff <= orb
+def is_combust(
+    planet: str,
+    planet_deg: float,
+    sun_deg: float,
+    *,
+    is_retrograde: bool = False,
+    orbs: dict[str, dict[str, float]] | None = None,
+) -> bool:
+    """Return True if planet is within combustion orb of the Sun (with retro Mercury 12° / Venus 8°)."""
+    from agent.conditions import check_combustion
+
+    return check_combustion(
+        planet, planet_deg, sun_deg, is_retrograde=is_retrograde, orbs=orbs
+    )["combust"]
 
 
 def get_chara_karakas(positions: dict[str, float]) -> dict[str, str]:
@@ -1824,10 +1829,18 @@ def calculate_chart(
             "aspects_on_bhava":aspects_on_bhava,
         })
 
-    # Dignity, combustion, Chara Karakas
+    # Dignity, combustion (with retro orbs), Graha Yuddha, Chara Karakas
+    from agent.conditions import evaluate_planetary_conditions
+
     sun_deg       = positions.get("Sun", 0)
-    dignity_map   = {p: get_dignity(p, deg)              for p, deg in positions.items()}
-    combust_map   = {p: is_combust(p, deg, sun_deg)      for p, deg in positions.items()}
+    dignity_map   = {p: get_dignity(p, deg) for p, deg in positions.items()}
+    conditions    = evaluate_planetary_conditions(
+        positions, retrograde, speeds, jd=jd, orbs=cfg.combustion_orbs, winner_rule=cfg.war_winner_rule
+    )
+    combust_map   = {
+        p: (conditions["planets"][p]["combust"] if p in conditions["planets"] else False)
+        for p in positions
+    }
     chara_karakas = get_chara_karakas(positions)
 
     # Shodashavarga (16 BPHS divisional charts) + Vimshopaka + Vargottama
@@ -1931,6 +1944,8 @@ def calculate_chart(
         "retrograde":    retrograde,
         "dignity":       dignity_map,
         "combust":       combust_map,
+        "conditions":    conditions,
+        "graha_yuddha":  conditions["graha_yuddha"],
         "chara_karakas": chara_karakas,
         "d9_signs":      d9_signs,
         "d3_signs":      d3_signs,

@@ -842,20 +842,15 @@ def is_combust(
     )["combust"]
 
 
-def get_chara_karakas(positions: dict[str, float]) -> dict[str, str]:
+def get_chara_karakas(positions: dict[str, float], *, scheme: int = 7) -> dict[str, str]:
     """
     Jaimini Chara Karakas ranked by degree-within-sign (descending).
-    Uses 7 classical planets (excludes Rahu, Ketu, Lagna).
+    Supports 7-karaka (default) and 8-karaka (adds Rahu via 30° - deg) schemes.
     Returns {planet: karaka_code} e.g. {'Sun': 'AK', 'Mars': 'AmK', ...}
     """
-    candidates = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"]
-    karaka_names = ["AK", "AmK", "BK", "MK", "PiK", "GK", "DK"]
-    ranked = sorted(
-        [p for p in candidates if p in positions],
-        key=lambda p: positions[p] % 30.0,
-        reverse=True,
-    )
-    return {p: karaka_names[i] for i, p in enumerate(ranked)}
+    from agent.karakas import compute_karakas
+
+    return compute_karakas(positions, scheme=scheme)["by_planet"]
 
 
 # ---------------------------------------------------------------------------
@@ -1841,7 +1836,7 @@ def calculate_chart(
         p: (conditions["planets"][p]["combust"] if p in conditions["planets"] else False)
         for p in positions
     }
-    chara_karakas = get_chara_karakas(positions)
+    chara_karakas = get_chara_karakas(positions, scheme=cfg.karaka_scheme)
 
     # Shodashavarga (16 BPHS divisional charts) + Vimshopaka + Vargottama
     from agent.vargas import compute_all_shodashavarga, compute_vargottama, compute_vimshopaka
@@ -1922,6 +1917,11 @@ def calculate_chart(
 
     arudha_padas = compute_arudha_padas(positions, lagna_rasi_idx)
 
+    # Full Karakas & Karakamsa (M9)
+    from agent.karakas import compute_karakas
+
+    karakas_detail = compute_karakas(positions, scheme=cfg.karaka_scheme, d9_signs=d9_signs)
+
     # Shadbala (6 balas) - uses vargas for Saptavargaja
     vargas_for_shadbala = {
         "d2_signs": d2_signs, "d3_signs": d3_signs, "d7_signs": d7_signs,
@@ -1947,6 +1947,8 @@ def calculate_chart(
         "conditions":    conditions,
         "graha_yuddha":  conditions["graha_yuddha"],
         "chara_karakas": chara_karakas,
+        "karakas":       karakas_detail,
+        "karakamsa":     karakas_detail["karakamsa"],
         "d9_signs":      d9_signs,
         "d3_signs":      d3_signs,
         "d10_signs":     d10_signs,

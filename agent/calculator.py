@@ -1963,6 +1963,19 @@ def calculate_chart(
         shadbala=shadbala,
     )
 
+    # Optional Remedies — OFF by default (M14)
+    remedies = None
+    if cfg.include_remedies:
+        from agent.remedies import compute_optional_remedies
+
+        remedies = compute_optional_remedies(
+            positions,
+            lagna_rasi_idx,
+            shadbala=shadbala,
+            combust=combust_map,
+            dignity=dignity_map,
+        )
+
     return {
         "rows":          rows,
         "positions":     positions,
@@ -1997,6 +2010,7 @@ def calculate_chart(
         "ashtakavarga":  ashtakavarga,
         "yogas":         yogas,
         "structured_yogas": structured_yogas,
+        "remedies":      remedies,
         "dasha":          dasha,
         "chara_dasha":    chara_dasha,
         "dasha_forecast": dasha_forecast,

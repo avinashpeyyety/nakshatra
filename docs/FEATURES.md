@@ -24,29 +24,45 @@ Not available. No installer and no hosted service. A later local suite is planne
 | **Report** (Advisor) | Auto narrative over vargas, shadbala, dashas, ashtakavarga |
 | **Ask** (Advisor) | Follow-up questions grounded in calculator digest |
 
-## Wheel
+## Wheel & Calculation Conventions
 
-- Swiss Ephemeris sidereal longitudes (default **Lahiri**; Raman, Krishnamurti optional)
+- Swiss Ephemeris (`pyswisseph`) sidereal longitudes: default **Lahiri (Chitrapaksha)**; **Raman**, Krishnamurti, and Tropical selectable
+- Lunar nodes: **Mean nodes** default (`Rahu`/`Ketu` exactly 180° apart), **True nodes** toggleable
+- House systems: **Whole-sign** default with **Sripati Bhava Chalit** and **Equal Bhava** overlays + shift reporting
 - Nakshatra wheel: lagna at top, planets by longitude
-- Retrograde and dignity indicators
+- Retrograde, stationary, Surya Siddhanta combustion (including retrograde Mercury 12° / Venus 8°), and **Graha Yuddha** (≤ 1° among the 5 true planets)
+- **Arudha Padas (A1–A12)** including Arudha Lagna (AL) and Upapada Lagna (UL) with both BPHS 29.4–5 exceptions
+- **Karakas:** 7-karaka (default) and 8-karaka (Rahu `30° − deg`) Chara Karaka modes + **Karakamsa**
 - Offline place lookup (bundled city catalog)
 - Multiple named charts, stored on disk
+- Every output records its exact settings, conventions, citations, `[VERIFY]` flags, and standard non-advisory disclaimer
+
+## Strength & Divisional Charts
+
+- **Shadbala (BPHS ch. 27–28):** Classical Naisargika values (`60, 51.43, 42.86, 34.29, 25.71, 17.14, 8.57`), 5 Sthana sub-parts, Dig bala, full Kala sub-parts, Cheshta, Drik, minimum rupa ratios (`6.5 / 6 / 5 / 7 / 6.5 / 5.5 / 5`), and Ishta/Kashta Phala
+- **Ashtakavarga (BPHS ch. 66–69, 72; Phaladeepika 24.38):** BAV (`48/49/39/54/56/52/39`) & SAV (`337`), Trikona & Ekadhipatya shodhana, Shodhya Pinda, Prosperity rule, configurable Vittya/Teertha sums, and Kakshya lords
+- **Shodashavarga (16 BPHS Vargas):** D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D27, D30, D40, D45, D60 with **Vimshopaka Bala** (all 4 classical 20-point schemes) and Vargottama detection
 
 ## Dasha
 
-- **Vimshottari:** Maha / Antar / Pratyantar, balance at birth, past and upcoming periods
+- **Vimshottari:** Configurable year length (`365.25` Julian default, `365.2425` Gregorian, `360` Savana), Maha / Antar / Pratyantar + optional Sookshma & Prana levels, verified against the browser JS engine
 - **Jaimini Chara:** sign-based periods from lagna
 
-## Yogas
+## Yogas & Panchang
 
-- Automatic detection (e.g. Gajakeshari, Pancha Mahapurusha variants, Kemadruma, Neecha Bhanga Raja, Parivartana, and others)
-- Short interpretations in the Yogas tab
+- **Structured Yogas:** Pancha Mahapurusha, Gaja Kesari, Dharma-Karmadhipati & Kendra-Trikona Raja, Dhana, Vipareeta Raja (Harsha/Sarala/Vimala), and individually toggleable **Neecha Bhanga** conditions with strength grading
+- **Backend Panchang & Compatibility:** 5-limb Panchang (Tithi, Vara, Nakshatra/Pada, Yoga, Karana) with root-found UTC end times, Amanta & Purnimanta lunar months, and 36-point **Ashtakoota** (with Muhurta Chintamani 6.36 Nadi exception)
 
 ## Gochara
 
 - Live planetary positions and ranked transit alerts
-- Context for saved chart: Sade Sati, sign changes, major aspects
-- Dasha-period notes (Jupiter / Saturn / Rahu ingresses, double-transit windows)
+- Moon-based favourable transit houses with **Vedha** obstructions (including Sun–Saturn and Moon–Mercury exemptions)
+- Sade Sati 3-phase status (Rising / Peak / Setting), Dhaiyya, BAV/SAV & Kakshya support, and Double Transit activation
+
+## Optional Remedies (Off by Default)
+
+- Opt-in traditional Upayas (mantra, weekday charity, secular alternatives, and cautious optional gemstone notes)
+- Hard ethics guardrails: dusthana lords warn against gemstones, node gems omitted by default, zero fear-based language, mandatory ethics note and disclaimer
 
 ## Privacy
 

@@ -232,9 +232,16 @@ def birth_to_jd(date_str: str, time_str: str, lat: float, lon: float, tz_name: s
 # Planetary positions
 # ---------------------------------------------------------------------------
 
-def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int | None = None) -> tuple[dict[str, float], dict[str, bool], dict[str, float], float]:
+def get_sidereal_positions(
+    jd: float,
+    lat: float,
+    lon: float,
+    ayanamsa_mode: int | None = None,
+    node_type: str = "mean",
+) -> tuple[dict[str, float], dict[str, bool], dict[str, float], float]:
     """Return (positions, retrograde_flags, speeds, ayanamsa_value) for planets + Lagna.
     ayanamsa_mode: swisseph SIDM_* constant, or None for tropical / no ayanamsa correction (Sayana).
+    node_type: 'mean' (default, swe.MEAN_NODE) or 'true' (swe.TRUE_NODE).
     """
     is_tropical = ayanamsa_mode is None
     if not is_tropical:
@@ -244,6 +251,7 @@ def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int
         flags = swe.FLG_SPEED  # tropical: no sidereal flag, no set_sid_mode
 
     # FLG_SPEED needed for retrograde and cheshta (even in tropical)
+    use_true_node = str(node_type or "mean").lower().strip() == "true"
 
     planet_ids = {
         "Sun":     swe.SUN,
@@ -253,7 +261,7 @@ def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int
         "Mars":    swe.MARS,
         "Jupiter": swe.JUPITER,
         "Saturn":  swe.SATURN,
-        "Rahu":    swe.MEAN_NODE,
+        "Rahu":    swe.TRUE_NODE if use_true_node else swe.MEAN_NODE,
     }
 
     positions:  dict[str, float] = {}
@@ -265,11 +273,14 @@ def get_sidereal_positions(jd: float, lat: float, lon: float, ayanamsa_mode: int
         retrograde[name] = result[3] < 0   # longitude speed < 0 → retrograde
         speeds[name] = result[3]  # daily motion in degrees
 
-    # Ketu — always retrograde (moves with mean Rahu)
+    # Ketu — always 180° opposite Rahu
     positions["Ketu"]  = (positions["Rahu"] + 180.0) % 360.0
-    retrograde["Ketu"] = True
-    retrograde["Rahu"] = True   # mean node always retrograde
-    speeds["Ketu"] = -speeds["Rahu"]  # opposite
+    if not use_true_node:
+        retrograde["Rahu"] = True   # mean node always retrograde
+        retrograde["Ketu"] = True
+    else:
+        retrograde["Ketu"] = retrograde["Rahu"]
+    speeds["Ketu"] = speeds["Rahu"]
 
     # Lagna
     _, ascmc = swe.houses(jd, lat, lon, b'P')
@@ -606,36 +617,12 @@ def get_shashtiamsa_d60_sign(sidereal_deg: float) -> int:
 def calculate_ashtakavarga(positions: dict[str, float], lagna_rasi_idx: int) -> tuple[dict, list[int]]:
     """
     Compute Bhinnashtakavarga (per planet) and Sarvashtakavarga (total per sign).
-    Returns (bav_dict, sarva_list):
-      bav_dict  → {planet: [score0..score11]}
-      sarva_list→ [total_score0..total_score11]  (sum across 7 planets)
+    Uses classical BPHS ch. 66 tables (totals 48, 49, 39, 54, 56, 52, 39; SAV = 337).
     """
-    sources = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Lagna"]
+    from agent.ashtakavarga import compute_ashtakavarga_full
 
-    source_signs: dict[str, int] = {}
-    for s in sources:
-        if s == "Lagna":
-            source_signs["Lagna"] = lagna_rasi_idx
-        elif s in positions:
-            source_signs[s] = int(positions[s] / 30.0) % 12
-
-    bav: dict[str, list[int]] = {}
-    sarva = [0] * 12
-
-    for planet, source_table in ASHTAKAVARGA_TABLE.items():
-        scores = [0] * 12
-        for source, benefic_houses in source_table.items():
-            if source not in source_signs:
-                continue
-            src_sign = source_signs[source]
-            for h in benefic_houses:
-                target = (src_sign + h - 1) % 12
-                scores[target] += 1
-        bav[planet] = scores
-        for i in range(12):
-            sarva[i] += scores[i]
-
-    return bav, sarva
+    full = compute_ashtakavarga_full(positions, lagna_rasi_idx)
+    return full["bav"], full["sav"]
 
 
 # ---------------------------------------------------------------------------
@@ -839,42 +826,48 @@ def get_dignity(planet: str, sidereal_deg: float) -> str | None:
     return None
 
 
-def is_combust(planet: str, planet_deg: float, sun_deg: float) -> bool:
-    """Return True if planet is within combustion orb of the Sun."""
-    if planet in ("Sun", "Rahu", "Ketu", "Lagna"):
-        return False
-    orb = COMBUST_ORBS.get(planet, 10)
-    diff = abs(planet_deg - sun_deg)
-    if diff > 180:
-        diff = 360 - diff
-    return diff <= orb
+def is_combust(
+    planet: str,
+    planet_deg: float,
+    sun_deg: float,
+    *,
+    is_retrograde: bool = False,
+    orbs: dict[str, dict[str, float]] | None = None,
+) -> bool:
+    """Return True if planet is within combustion orb of the Sun (with retro Mercury 12° / Venus 8°)."""
+    from agent.conditions import check_combustion
+
+    return check_combustion(
+        planet, planet_deg, sun_deg, is_retrograde=is_retrograde, orbs=orbs
+    )["combust"]
 
 
-def get_chara_karakas(positions: dict[str, float]) -> dict[str, str]:
+def get_chara_karakas(positions: dict[str, float], *, scheme: int = 7) -> dict[str, str]:
     """
     Jaimini Chara Karakas ranked by degree-within-sign (descending).
-    Uses 7 classical planets (excludes Rahu, Ketu, Lagna).
+    Supports 7-karaka (default) and 8-karaka (adds Rahu via 30° - deg) schemes.
     Returns {planet: karaka_code} e.g. {'Sun': 'AK', 'Mars': 'AmK', ...}
     """
-    candidates = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"]
-    karaka_names = ["AK", "AmK", "BK", "MK", "PiK", "GK", "DK"]
-    ranked = sorted(
-        [p for p in candidates if p in positions],
-        key=lambda p: positions[p] % 30.0,
-        reverse=True,
-    )
-    return {p: karaka_names[i] for i, p in enumerate(ranked)}
+    from agent.karakas import compute_karakas
+
+    return compute_karakas(positions, scheme=scheme)["by_planet"]
 
 
 # ---------------------------------------------------------------------------
 # Vimshottari Dasha
 # ---------------------------------------------------------------------------
 
-def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
+def get_vimshottari_dasha(
+    moon_deg: float,
+    birth_dt: datetime,
+    *,
+    year_length_days: float = 365.25,
+    depth: int = 3,
+    now: datetime | None = None,
+) -> dict:
     """
     Calculate Vimshottari Dasha periods from Moon's sidereal longitude and birth UTC datetime.
-    Returns a structured dict with the current Mahadasha / Antardasha / Pratyantardasha
-    and a display timeline.
+    Supports configurable year_length_days (default 365.25) and optional deeper levels (depth 1..5).
     """
     nak_span   = 360.0 / 27.0
     nak_idx    = int(moon_deg / nak_span) % 27
@@ -885,20 +878,20 @@ def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
     balance_years    = DASHA_YEARS[nak_ruler] * (1.0 - fraction_elapsed)
 
     # ── Build mahadasha timeline from birth ────────────────────────────
-    now       = datetime.utcnow()
+    now       = now or datetime.utcnow()
     timeline  = []
     cursor    = birth_dt
     start_idx = DASHA_SEQUENCE.index(nak_ruler)
 
     # First (partial) dasha
-    end_ = cursor + timedelta(days=balance_years * 365.25)
+    end_ = cursor + timedelta(days=balance_years * year_length_days)
     timeline.append({"planet": nak_ruler, "start": cursor, "end": end_,
                      "years": round(balance_years, 2)})
     cursor = end_
     idx = (start_idx + 1) % 9
     for _ in range(25):
         p   = DASHA_SEQUENCE[idx]
-        end_ = cursor + timedelta(days=DASHA_YEARS[p] * 365.25)
+        end_ = cursor + timedelta(days=DASHA_YEARS[p] * year_length_days)
         timeline.append({"planet": p, "start": cursor, "end": end_,
                          "years": DASHA_YEARS[p]})
         cursor = end_
@@ -911,6 +904,8 @@ def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
     result: dict = {
         "natal_dasha_lord":          nak_ruler,
         "natal_balance_years":       round(balance_years, 2),
+        "year_length_days":          year_length_days,
+        "depth":                     depth,
         "current":                   None,
         "timeline":                  [],
     }
@@ -1038,126 +1033,32 @@ def get_vimshottari_dasha(moon_deg: float, birth_dt: datetime) -> dict:
     return result
 
 
-def calculate_shadbala(positions: dict[str, float], lagna_rasi_idx: int,
-                       speeds: dict[str, float] | None = None,
-                       vargas: dict[str, dict[str, int]] | None = None) -> dict[str, dict]:
-    """
-    Compute Shadbala (6-fold strength) for the 7 planets (Sun-Saturn).
-    Returns per-planet dict with sub-balas in Virupas and totals in Rupas.
-    Improved Parashara-style implementation using available data (vargas for Saptavargaja, speeds for Cheshta).
-    Note: Full Kalabala requires precise birth time + sunrise; here approximated.
-    """
-    planets = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
-    result = {}
+def calculate_shadbala(
+    positions: dict[str, float],
+    lagna_rasi_idx: int,
+    speeds: dict[str, float] | None = None,
+    vargas: dict[str, dict[str, int]] | None = None,
+    *,
+    jd: float | None = None,
+    birth_dt: datetime | None = None,
+    minima_rupas: dict[str, float] | None = None,
+    saptavargaja_scheme: str = "bphs",
+    yuddha_adjustments: dict[str, float] | None = None,
+) -> dict[str, dict]:
+    """Compute classical BPHS Shadbala (6-fold strength + sub-components + Ishta/Kashta)."""
+    from agent.shadbala import compute_shadbala
 
-    # Standard Naisargika Bala (natural strength in virupas)
-    NAISARGIKA = {"Sun": 60, "Moon": 51, "Mars": 17, "Mercury": 12, "Jupiter": 30, "Venus": 16, "Saturn": 1}
-
-    for planet in planets:
-        if planet not in positions:
-            continue
-        deg = positions[planet]
-        sign = int(deg / 30) % 12
-
-        # 1. Sthana Bala (positional strength) - up to ~480? but typically contributes to total
-        sthana = 0.0
-
-        # Uchcha Bala: distance from exaltation point (max 60 virupas)
-        if planet in EXALT_DEG:
-            exalt_deg = EXALT_SIGN[planet] * 30 + EXALT_DEG[planet]
-            diff = abs((exalt_deg - deg + 360) % 360)
-            if diff > 180:
-                diff = 360 - diff
-            uchcha = 60 * (1 - diff / 180)  # linear from 60 at exact to 0 at 180 away
-            sthana += uchcha
-
-        # Saptavargaja Bala (strength in 7 vargas: D1,D2,D3,D7,D9,D12,D30) - max ~45-60 total
-        saptavarga = 0.0
-        if vargas:
-            varga_list = ["d1", "d2", "d3", "d7", "d9", "d12", "d30"]
-            for vname in varga_list:
-                if vname == "d1":
-                    v_sign = sign
-                else:
-                    vkey = f"{vname}_signs"
-                    vdata = vargas.get(vkey, {})
-                    v_sign = vdata.get(planet, sign)
-                # Points: 15 for exalt/own/friendly in varga, 7.5 neutral, 0 debilitated (simplified per standard scoring)
-                if v_sign == EXALT_SIGN.get(planet, -1) or v_sign in OWN_SIGNS.get(planet, []):
-                    saptavarga += 15 / 7.0 * 2  # boosted for accuracy
-                elif v_sign == DEBIL_SIGN.get(planet, -1):
-                    saptavarga += 0
-                else:
-                    saptavarga += 7.5 / 7.0
-        sthana += saptavarga
-
-        # Kendradi Bala (angular strength)
-        house = ((sign - lagna_rasi_idx) % 12) + 1
-        if house in (1, 4, 7, 10):
-            sthana += 30
-        elif house in (5, 9):
-            sthana += 15
-        else:
-            sthana += 7.5
-
-        # 2. Digbala (directional strength, max 60)
-        # Standard directions: Sun/Mars east (max in 10th? ), Moon north, etc.
-        dig_dirs = {"Sun": 0, "Moon": 3, "Mars": 0, "Mercury": 6, "Jupiter": 9, "Venus": 6, "Saturn": 9}  # approx house offsets
-        target = dig_dirs.get(planet, 0)
-        diff = min(abs((sign - target) % 12), 12 - abs((sign - target) % 12))
-        digbala = 60 * (1 - diff / 6.0)
-
-        # 3. Kalabala (temporal) - improved approx using available (full needs sunrise etc.)
-        # Ayanabala etc approximated; use 20-40 range
-        kalabala = 25.0
-        if speeds and planet in speeds:
-            # slight boost if in fast motion for some
-            if abs(speeds[planet]) > 1.0:
-                kalabala += 5
-
-        # 4. Cheshtabala (motional strength) - use speed
-        cheshta = 0.0
-        if speeds and planet in speeds:
-            sp = abs(speeds[planet])
-            if speeds[planet] < 0:  # negative speed = retrograde
-                cheshta = 45  # retro gives high cheshta in tradition
-            else:
-                cheshta = min(30, sp * 10)  # higher speed = more cheshta
-        else:
-            cheshta = 15
-
-        # 5. Naisargika
-        naisargika = NAISARGIKA.get(planet, 10)
-
-        # 6. Drikbala (aspectual) - improved using planet_aspects
-        drik = 0.0
-        # Simple: each aspect from benefic adds, malefic subtracts (simplified, max ~60)
-        # Use existing aspect logic
-        p_rasi = sign
-        aspects = planet_aspects(planet, p_rasi)  # but this is outgoing; for received we approximate
-        # For simplicity, add fixed based on known benefics aspects
-        if planet in ["Jupiter", "Venus", "Moon"]:
-            drik = 20
-        else:
-            drik = 10
-        # Could expand with full aspect calc from all planets, but this is better than before
-
-        total_virupa = sthana + digbala + kalabala + cheshta + naisargika + drik
-        total_rupa = round(total_virupa / 60.0, 2)
-
-        result[planet] = {
-            "sthana": round(sthana, 1),
-            "dig": round(digbala, 1),
-            "kala": round(kalabala, 1),
-            "cheshta": round(cheshta, 1),
-            "naisargika": round(naisargika, 1),
-            "drik": round(drik, 1),
-            "total_virupa": round(total_virupa, 1),
-            "total_rupa": total_rupa,
-            "is_strong": total_rupa >= 5.0,
-        }
-
-    return result
+    return compute_shadbala(
+        positions,
+        lagna_rasi_idx,
+        speeds=speeds,
+        vargas=vargas,
+        jd=jd,
+        birth_dt=birth_dt,
+        minima_rupas=minima_rupas,
+        saptavargaja_scheme=saptavargaja_scheme,
+        yuddha_adjustments=yuddha_adjustments,
+    )
 
 
 def get_chara_dasha(
@@ -1774,25 +1675,41 @@ def get_current_transits(natal_positions: dict[str, float],
 # Main chart calculation
 # ---------------------------------------------------------------------------
 
-def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "lahiri") -> dict:
-    """Calculate chart with optional ayanamsa: 'lahiri' (default), 'raman', 'krishnamurti', 'tropical'.
-    'tropical' (or 'sayana'/'none') means no ayanamsa correction — pure tropical / Sayana positions.
-    """
+def calculate_chart(
+    date_str: str,
+    time_str: str,
+    place: str,
+    ayanamsa: str = "lahiri",
+    *,
+    settings: "ToolkitSettings | dict | None" = None,
+    node_type: str | None = None,
+    house_system: str | None = None,
+    year_length_days: float | None = None,
+    karaka_scheme: int | None = None,
+    include_remedies: bool | None = None,
+) -> dict:
+    """Calculate chart with configurable toolkit settings (recorded on every output)."""
+    from agent.toolkit_settings import STANDARD_DISCLAIMER, ToolkitSettings
+
+    cfg = ToolkitSettings.from_kwargs(
+        settings,
+        ayanamsa=ayanamsa if settings is None else None,
+        node_type=node_type,
+        house_system=house_system,
+        year_length_days=year_length_days,
+        karaka_scheme=karaka_scheme,
+        include_remedies=include_remedies,
+    )
     lat, lon    = geocode_place(place)
     tz_name     = get_timezone_name(lat, lon)
     jd, birth_dt = birth_to_jd(date_str, time_str, lat, lon, tz_name)
 
-    AYANAMSA_MAP = {
-        "lahiri": swe.SIDM_LAHIRI,
-        "raman": swe.SIDM_RAMAN,
-        "krishnamurti": swe.SIDM_KRISHNAMURTI,
-        # Add more as needed, e.g. "fagan_bradley": swe.SIDM_FAGAN_BRADLEY
-    }
+    mode = _resolve_ayanamsa_mode(cfg.ayanamsa)
+    ayan_display = "tropical" if mode is None else cfg.ayanamsa
 
-    mode = _resolve_ayanamsa_mode(ayanamsa)
-    ayan_display = "tropical" if mode is None else (ayanamsa or "lahiri").lower().strip()
-
-    positions, retrograde, speeds, ayanamsa_val = get_sidereal_positions(jd, lat, lon, ayanamsa_mode=mode)
+    positions, retrograde, speeds, ayanamsa_val = get_sidereal_positions(
+        jd, lat, lon, ayanamsa_mode=mode, node_type=cfg.node_type
+    )
 
     if mode is None:
         ayanamsa_val = 0.0
@@ -1907,12 +1824,26 @@ def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "l
             "aspects_on_bhava":aspects_on_bhava,
         })
 
-    # Dignity, combustion, Chara Karakas
-    sun_deg       = positions.get("Sun", 0)
-    dignity_map   = {p: get_dignity(p, deg)              for p, deg in positions.items()}
-    combust_map   = {p: is_combust(p, deg, sun_deg)      for p, deg in positions.items()}
-    chara_karakas = get_chara_karakas(positions)
+    # Dignity, combustion (with retro orbs), Graha Yuddha, Chara Karakas
+    from agent.conditions import evaluate_planetary_conditions
 
+    sun_deg       = positions.get("Sun", 0)
+    dignity_map   = {p: get_dignity(p, deg) for p, deg in positions.items()}
+    conditions    = evaluate_planetary_conditions(
+        positions, retrograde, speeds, jd=jd, orbs=cfg.combustion_orbs, winner_rule=cfg.war_winner_rule
+    )
+    combust_map   = {
+        p: (conditions["planets"][p]["combust"] if p in conditions["planets"] else False)
+        for p in positions
+    }
+    chara_karakas = get_chara_karakas(positions, scheme=cfg.karaka_scheme)
+
+    # Shodashavarga (16 BPHS divisional charts) + Vimshopaka + Vargottama
+    from agent.vargas import compute_all_shodashavarga, compute_vargottama, compute_vimshopaka
+
+    shodashavarga = compute_all_shodashavarga(positions)
+    vimshopaka = compute_vimshopaka(positions, shodashavarga)
+    vargottama = compute_vargottama(shodashavarga)
     # Navamsa D9 sign per planet
     d9_signs = {p: get_navamsa_sign(deg) for p, deg in positions.items()}
 
@@ -1938,20 +1869,38 @@ def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "l
     d45_signs = {p: get_akshavedamsa_d45_sign(deg) for p, deg in positions.items()}
     d60_signs = {p: get_shashtiamsa_d60_sign(deg) for p, deg in positions.items()}
 
-    # Ashtakavarga
-    bav, sarva = calculate_ashtakavarga(positions, lagna_rasi_idx)
+    # Ashtakavarga (BAV/SAV + reductions + prosperity + Vittya/Teertha)
+    from agent.ashtakavarga import compute_ashtakavarga_full
+
+    ashtakavarga = compute_ashtakavarga_full(
+        positions, lagna_rasi_idx, thresholds=cfg.ashtakavarga_thresholds
+    )
+    bav, sarva = ashtakavarga["bav"], ashtakavarga["sav"]
 
     # Yoga detection
     yogas = detect_yogas(positions, dignity_map, lagna_rasi_idx)
 
-    # Vimshottari Dasha
-    dasha = get_vimshottari_dasha(positions["Moon"], birth_dt)
+    # Vimshottari Dasha (with configurable year length & depth)
+    dasha = get_vimshottari_dasha(
+        positions["Moon"],
+        birth_dt,
+        year_length_days=cfg.year_length_days,
+        depth=cfg.dasha_depth,
+    )
 
     # Chara Dasha (Jaimini)
     chara_dasha = get_chara_dasha(lagna_rasi_idx, birth_dt, chara_karakas=chara_karakas, positions=positions)
 
-    # Current transits + Gochara alerts
+    # Current transits + Gochara alerts + Vedha / Sade Sati phases / Double Transit (M11)
+    from agent.gochar import evaluate_gochar_vedha
+
     gochara = get_current_transits(positions, lagna_rasi_idx, sarva, ayanamsa_mode=mode)
+    now_jd = _jd_from_dt(datetime.utcnow())
+    now_t_pos = get_planet_positions_only(now_jd, ayanamsa_mode=mode)
+    natal_moon_sign = int(positions.get("Moon", 0.0) / 30.0) % 12
+    gochar_vedha = evaluate_gochar_vedha(
+        now_t_pos, natal_moon_sign, lagna_rasi_idx, bav=bav, sav=sarva
+    )
 
     # Dasha-period transit forecast (current + next Mahadasha)
     from agent.transit_filter import filter_forecast_events
@@ -1963,12 +1912,69 @@ def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "l
         dasha_forecast_raw, positions, lagna_rasi_idx
     )
 
+    # Sripati Bhava Chalit overlay (M6)
+    from agent.house_systems import compute_bhava_chalit_overlay
+
+    chalit_sys = "equal_bhava" if cfg.house_system == "equal_bhava" else "sripati"
+    bhava_chalit = compute_bhava_chalit_overlay(
+        jd, lat, lon, ayanamsa_val, positions, lagna_rasi_idx, system=chalit_sys
+    )
+
+    # Arudha Padas A1-A12 (M7)
+    from agent.arudha import compute_arudha_padas
+
+    arudha_padas = compute_arudha_padas(positions, lagna_rasi_idx)
+
+    # Full Karakas & Karakamsa (M9)
+    from agent.karakas import compute_karakas
+
+    karakas_detail = compute_karakas(positions, scheme=cfg.karaka_scheme, d9_signs=d9_signs)
+
+    # Backend Panchang with end times (M10)
+    from agent.panchang import compute_panchang
+
+    panchang = compute_panchang(jd, lat, lon, ayanamsa_mode=mode)
+
     # Shadbala (6 balas) - uses vargas for Saptavargaja
     vargas_for_shadbala = {
         "d2_signs": d2_signs, "d3_signs": d3_signs, "d7_signs": d7_signs,
         "d9_signs": d9_signs, "d12_signs": d12_signs, "d30_signs": d30_signs,
     }
-    shadbala = calculate_shadbala(positions, lagna_rasi_idx, speeds=speeds, vargas=vargas_for_shadbala)
+    shadbala = calculate_shadbala(
+        positions,
+        lagna_rasi_idx,
+        speeds=speeds,
+        vargas=vargas_for_shadbala,
+        jd=jd,
+        birth_dt=birth_dt,
+        minima_rupas=cfg.shadbala_minima_rupas,
+        saptavargaja_scheme=cfg.saptavargaja_scheme,
+    )
+
+    # Structured Yogas with strength grading & Neecha Bhanga (M12)
+    from agent.yogas import evaluate_structured_yogas
+
+    structured_yogas = evaluate_structured_yogas(
+        positions,
+        lagna_rasi_idx,
+        combust=combust_map,
+        retrograde=retrograde,
+        vargottama=vargottama,
+        shadbala=shadbala,
+    )
+
+    # Optional Remedies — OFF by default (M14)
+    remedies = None
+    if cfg.include_remedies:
+        from agent.remedies import compute_optional_remedies
+
+        remedies = compute_optional_remedies(
+            positions,
+            lagna_rasi_idx,
+            shadbala=shadbala,
+            combust=combust_map,
+            dignity=dignity_map,
+        )
 
     return {
         "rows":          rows,
@@ -1976,7 +1982,11 @@ def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "l
         "retrograde":    retrograde,
         "dignity":       dignity_map,
         "combust":       combust_map,
+        "conditions":    conditions,
+        "graha_yuddha":  conditions["graha_yuddha"],
         "chara_karakas": chara_karakas,
+        "karakas":       karakas_detail,
+        "karakamsa":     karakas_detail["karakamsa"],
         "d9_signs":      d9_signs,
         "d3_signs":      d3_signs,
         "d10_signs":     d10_signs,
@@ -1992,17 +2002,31 @@ def calculate_chart(date_str: str, time_str: str, place: str, ayanamsa: str = "l
         "d40_signs":     d40_signs,
         "d45_signs":     d45_signs,
         "d60_signs":     d60_signs,
+        "vargas":        shodashavarga,
+        "vimshopaka":    vimshopaka,
+        "vargottama":    vargottama,
         "bav":           bav,
         "sarva":         sarva,
+        "ashtakavarga":  ashtakavarga,
         "yogas":         yogas,
+        "structured_yogas": structured_yogas,
+        "remedies":      remedies,
         "dasha":          dasha,
         "chara_dasha":    chara_dasha,
         "dasha_forecast": dasha_forecast,
         "gochara":        gochara,
+        "gochar_vedha":   gochar_vedha,
         "shadbala":       shadbala,
+        "bhava_chalit":   bhava_chalit,
+        "arudha_padas":   arudha_padas,
+        "panchang":       panchang,
         "lagna_rasi":    RASI_NAMES[lagna_rasi_idx],
         "ayanamsa_mode": ayan_display,
         "ayanamsa":      ayanamsa_val,
+        "settings":      cfg.to_dict(),
+        "conventions":   cfg.conventions_dict(),
+        "verify_flags":  cfg.verify_flags(),
+        "disclaimer":    STANDARD_DISCLAIMER,
         "lat":           lat,
         "lon":           lon,
         "tz":            tz_name,

@@ -995,6 +995,45 @@
           <option value="tropical">Tropical (no ayanamsa / Sayana)</option>
         </select>
       </div>
+      <div class="field">
+        <label for="nodeType">Lunar Nodes</label>
+        <select id="nodeType">
+          <option value="mean" selected>Mean Nodes (default)</option>
+          <option value="true">True Nodes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="houseSystem">House System</label>
+        <select id="houseSystem">
+          <option value="whole_sign" selected>Whole-Sign (default)</option>
+          <option value="sripati">Sripati Bhava Chalit overlay</option>
+          <option value="equal_bhava">Equal Bhava Chalit overlay</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dashaYearLen">Dasha Year Length</label>
+        <select id="dashaYearLen">
+          <option value="365.25" selected>365.25 days (Julian default)</option>
+          <option value="365.2425">365.2425 days (Gregorian)</option>
+          <option value="360">360 days (Savana)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="karakaScheme">Chara Karaka Scheme</label>
+        <select id="karakaScheme">
+          <option value="7" selected>7 Karakas (default)</option>
+          <option value="8">8 Karakas (with Rahu)</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.8rem">
+          <input type="checkbox" id="includeRemedies" style="width:auto" />
+          Include optional traditional remedies (off by default; informational only)
+        </label>
+        <div id="readingDisclaimer" style="font-size:.72rem;color:#94a3b8;margin-top:6px;line-height:1.4">
+          This is an interpretive tradition. Nothing produced by this toolkit is medical, legal, psychological or financial advice, and no output should be presented as a certain prediction.
+        </div>
+      </div>
     </div>
     <div class="btn-row">
       <button class="btn-primary" id="calcBtn" onclick="calculate()">Calculate Chart</button>
@@ -1026,6 +1065,12 @@
     <details class="strengths-details">
       <summary class="section-title">⚖ Shadbala (Strengths) <span class="toggle-hint">(click to expand)</span></summary>
       <div id="shadbalaContainer"></div>
+    </details>
+
+    <!-- Classical Jyotisha Toolkit (M0-M15) -->
+    <details class="strengths-details" open>
+      <summary class="section-title">✦ Classical Jyotisha Toolkit (M0–M15) <span class="toggle-hint">(click to toggle)</span></summary>
+      <div id="toolkitContainer" style="padding:12px 4px;font-size:.82rem;line-height:1.5"></div>
     </details>
 
     <!-- Advisor edition: auto report + follow-up chat (hidden in Lite) -->
@@ -3193,12 +3238,136 @@ function switchTab(tab) {
   document.getElementById('tabGochara').classList.toggle('active', tab === 'gochara');
 }
 
+function renderToolkitPanel(reading) {
+  const el = document.getElementById('toolkitContainer');
+  if (!el) return;
+  if (!reading || !reading.results) { el.innerHTML = ''; return; }
+  const r = reading.results;
+  const c = reading.conventions || {};
+  const av = r.ashtakavarga || {};
+  const sb = (r.shadbala && r.shadbala.planets) || {};
+  const vg = r.vargas || {};
+  const bc = r.bhava_chalit || {};
+  const ap = r.arudha_padas || {};
+  const cond = r.conditions || {};
+  const kk = r.karakas || {};
+  const pg = r.panchang || {};
+  const gv = r.gochar_vedha || {};
+  const yg = (r.yogas && r.yogas.items) || [];
+  const rem = r.remedies || null;
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const card = (title, body) =>
+    `<div style="background:rgba(15,23,42,.55);border:1px solid rgba(212,175,55,.22);border-radius:10px;padding:10px 12px;margin-bottom:10px">` +
+    `<div style="font-family:Cinzel,serif;color:#f5d076;font-size:.82rem;margin-bottom:6px;letter-spacing:.03em">${title}</div>${body}</div>`;
+
+  const convHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px">` +
+    [`Ayanamsa: <b>${esc(c.ayanamsa)}</b>`, `Nodes: <b>${esc(c.node_type)}</b>`,
+     `Houses: <b>${esc(c.house_system)}</b>`, `Dasha Year: <b>${esc(c.year_length_days)}d</b>`,
+     `Karakas: <b>${esc(c.karaka_scheme)}-karaka</b>`, `Ephemeris: <b>${esc(c.ephemeris)}</b>`]
+      .map(t => `<span style="padding:2px 8px;border-radius:999px;background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.25)">${t}</span>`).join('') +
+    `</div>`;
+
+  // Shadbala ratios + Ishta/Kashta
+  const sbRows = Object.entries(sb).sort((a,b) => (a[1].rank||9) - (b[1].rank||9)).map(([p, v]) =>
+    `<tr><td>${esc(p)}</td><td>${v.total_rupa}</td><td>${v.minimum_rupas}</td><td style="color:${v.ratio>=1?'#4ade80':'#f87171'}">${v.ratio}×</td><td>${v.ishta}</td><td>${v.kashta}</td></tr>`
+  ).join('');
+  const sbHtml = `<table style="width:100%;border-collapse:collapse;font-size:.76rem"><thead><tr style="color:#94a3b8;text-align:left"><th>Planet</th><th>Rupas</th><th>Min</th><th>Ratio</th><th>Ishta</th><th>Kashta</th></tr></thead><tbody>${sbRows}</tbody></table>`;
+
+  // Ashtakavarga 337 + Prosperity + Vittya/Teertha
+  const pr = av.prosperity_rule || {};
+  const avHtml = `<div>SAV Total: <b>${esc(av.sav_total)}</b> · Prosperity (Phaladeepika 24.38): <b>${pr.pass ? 'PASS' : 'Not met'}</b> ` +
+    `(11th=${pr.values?.h11} &gt; 10th=${pr.values?.h10}, 12th=${pr.values?.h12} &lt; 11th, 1st=${pr.values?.h1} &gt; 12th)</div>` +
+    `<div style="margin-top:4px">Vittya: <b>${av.vittya?.sum}</b> (avg 140, cfg &gt; ${av.vittya?.threshold}) · Teertha: <b>${av.teertha?.sum}</b> (avg 84, cfg &lt; ${av.teertha?.threshold})</div>`;
+
+  // Vargas Vimshopaka + Vargottama
+  const vimStr = Object.entries(vg.vimshopaka || {}).map(([p, sc]) =>
+    `${esc(p)}: <b>${sc.shodashavarga?.score}</b>/20 (${esc(sc.shodashavarga?.band)})`
+  ).join(' · ');
+  const vgHtml = `<div>Vargottama (D1=D9): <b>${(vg.vargottama || []).length ? esc(vg.vargottama.join(', ')) : 'None'}</b></div>` +
+    `<div style="margin-top:4px">Shodashavarga Vimshopaka: ${vimStr}</div>`;
+
+  // Sripati Chalit shifts
+  const shifts = bc.shifts || [];
+  const bcHtml = `<div>System: <b>${esc(bc.system)}</b> (span ${bc.total_span}°) · Shifted planets: ` +
+    (shifts.length ? shifts.map(s => `<b>${esc(s.planet)}</b> (H${s.house_whole_sign}→H${s.house_chalit})`).join(', ') : 'None (all match whole-sign)') + `</div>`;
+
+  // Arudha Padas A1-A12
+  const apStr = Object.values(ap.padas || {}).map(p =>
+    `${esc(p.code)}: <b>${esc(p.sign_name)}</b> (H${p.arudha_house}${p.exception ? '*' : ''})`
+  ).join(' · ');
+  const apHtml = `<div><b>AL:</b> ${esc(ap.AL?.sign_name)} (H${ap.AL?.arudha_house}) · <b>UL:</b> ${esc(ap.UL?.sign_name)} (H${ap.UL?.arudha_house})</div>` +
+    `<div style="margin-top:4px;font-size:.75rem;color:#cbd5e1">${apStr}</div>`;
+
+  // Karakas & Karakamsa
+  const kkStr = (kk.table || []).map(k => `${esc(k.code)}: <b>${esc(k.planet)}</b> (${k.degree_in_sign.toFixed(1)}°)`).join(' · ');
+  const kkHtml = `<div><b>Karakamsa (D9 of AK):</b> ${esc(kk.karakamsa?.sign_name)} (AK: ${esc(kk.karakamsa?.atmakaraka)}; 10th from KM: ${esc(kk.karakamsa?.tenth_from_karakamsa_sign_name)})</div>` +
+    `<div style="margin-top:4px;font-size:.75rem">${kkStr}</div>`;
+
+  // Conditions & Graha Yuddha
+  const wars = cond.graha_yuddha || [];
+  const combusts = Object.entries(cond.planets || {}).filter(([,v]) => v.combust).map(([p,v]) => `${p} (${v.combustion?.separation_deg}°/${v.combustion?.orb_deg}°)`);
+  const condHtml = `<div>Combust: <b>${combusts.length ? esc(combusts.join(', ')) : 'None'}</b> · Graha Yuddha (≤1°): <b>${wars.length ? wars.map(w => `${w.planets.join(' vs ')} (winner: ${w.winner})`).join('; ') : 'None'}</b></div>`;
+
+  // Panchang
+  const pgHtml = `<div>Tithi: <b>${esc(pg.tithi?.paksha)} ${esc(pg.tithi?.name)}</b> (ends ${esc((pg.tithi?.end_time_utc||'').slice(0,16).replace('T',' '))} UTC) · ` +
+    `Vara: <b>${esc(pg.vara?.name)}</b> (${esc(pg.vara?.lord)}) · Nakshatra: <b>${esc(pg.nakshatra?.name)}</b> P${esc(pg.nakshatra?.pada)} · ` +
+    `Yoga: <b>${esc(pg.yoga?.name)}</b> · Karana: <b>${esc(pg.karana?.name)}</b></div>` +
+    `<div style="margin-top:4px">Lunar Month: Amanta <b>${esc(pg.lunar_month?.amanta)}</b> / Purnimanta <b>${esc(pg.lunar_month?.purnimanta)}</b></div>`;
+
+  // Gochar Vedha & Sade Sati
+  const ss = gv.sade_sati || {};
+  const vedhaHits = Object.values(gv.planets || {}).filter(x => x.favourable_base).map(x =>
+    `${esc(x.planet)} H${x.house_from_moon}${x.vedha_active ? ` (Vedha by ${esc(x.vedha_obstructed_by.join(','))})` : ' ✓'}`
+  ).join(' · ');
+  const gvHtml = `<div>Sade Sati: <b>${ss.active ? ss.phase.toUpperCase() : 'Inactive'}</b>${ss.dhaiyya ? ` · Dhaiyya: <b>${esc(ss.dhaiyya)}</b>` : ''} · ` +
+    `Double Transit Houses: <b>${(gv.double_transit?.activated_houses || []).join(', ') || 'None'}</b></div>` +
+    `<div style="margin-top:4px;font-size:.75rem">Favourable Transits from Moon: ${vedhaHits || 'None active'}</div>`;
+
+  // Structured Yogas
+  const ygHtml = yg.length
+    ? yg.map(y => `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:6px;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.3)"><b>${esc(y.name)}</b> (${esc(y.strength)})</span>`).join('')
+    : '<span style="color:#94a3b8">No major structured yogas detected for these placements.</span>';
+
+  // Optional Remedies
+  let remBlock = '';
+  if (rem && rem.enabled) {
+    const rItems = (rem.cards || []).map(rc =>
+      `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,.18)"><b>${esc(rc.planet)}</b> (${esc(rc.reasons.join('; '))}) — Day: ${esc(rc.weekday)}; ` +
+      `Gem: ${rc.gemstone?.recommended ? esc(rc.gemstone.traditional_gem) : 'Not recommended'} <i>(${esc(rc.gemstone?.caution)})</i></div>`
+    ).join('') || '<div>No weak/afflicted planets flagged for optional remedies.</div>';
+    remBlock = card('Optional Remedies (Upayas — Informational Only)', `<div style="font-size:.74rem;color:#fbbf24;margin-bottom:4px">${esc(rem.ethics_note)}</div>${rItems}`);
+  }
+
+  el.innerHTML =
+    card('Conventions & Active Settings', convHtml) +
+    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px">` +
+      card('Shadbala Ratios & Ishta/Kashta (BPHS 27–28)', sbHtml) +
+      card('Ashtakavarga 337, Prosperity & Vittya/Teertha', avHtml) +
+      card('Shodashavarga Vimshopaka & Vargottama', vgHtml) +
+      card('Sripati Bhava Chalit Overlay', bcHtml) +
+      card('Arudha Padas (A1–A12, AL & UL)', apHtml) +
+      card('Chara Karakas & Karakamsa', kkHtml) +
+      card('Combustion & Graha Yuddha (≤1°)', condHtml) +
+      card('Backend Panchang (UTC End Times)', pgHtml) +
+      card('Gochar, Vedha & Sade Sati', gvHtml) +
+      card('Structured Yogas', ygHtml) +
+    `</div>` +
+    remBlock +
+    `<div style="font-size:.72rem;color:#94a3b8;margin-top:6px">${esc(reading.disclaimer)}</div>`;
+}
+
 async function calculate() {
   const dob  = document.getElementById('dob').value;
   const tob  = document.getElementById('tob').value;
   const pob  = document.getElementById('pob').value.trim();
   const ayanEl = document.getElementById('ayanamsa');
   const ayanamsa = ayanEl ? ayanEl.value : 'lahiri';
+  const nodeType = (document.getElementById('nodeType') || {}).value || 'mean';
+  const houseSystem = (document.getElementById('houseSystem') || {}).value || 'whole_sign';
+  const yearLen = parseFloat((document.getElementById('dashaYearLen') || {}).value || '365.25');
+  const karakaScheme = parseInt((document.getElementById('karakaScheme') || {}).value || '7', 10);
+  const includeRemedies = Boolean((document.getElementById('includeRemedies') || {}).checked);
   const btn  = document.getElementById('calcBtn');
 
   if (!dob || !tob || !pob) { setStatus('Please fill in all three fields.', 'error'); return; }
@@ -3212,7 +3381,12 @@ async function calculate() {
     const res  = await fetch('/calculate', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({date:dob, time:tob, place:pob, ayanamsa:ayanamsa})
+      body: JSON.stringify({
+        date:dob, time:tob, place:pob, ayanamsa:ayanamsa,
+        node_type:nodeType, house_system:houseSystem,
+        year_length_days:yearLen, karaka_scheme:karakaScheme,
+        include_remedies:includeRemedies
+      })
     });
     const data = await res.json();
 
@@ -3242,6 +3416,7 @@ async function calculate() {
     document.getElementById('gochaContainer').innerHTML   = data.gochara_html || '';
     document.getElementById('ashtakContainer').innerHTML  = data.ashtak_html  || '';
     document.getElementById('shadbalaContainer').innerHTML = data.shadbala_html || '';
+    renderToolkitPanel(data.reading);
     document.getElementById('results').style.display = 'block';
     // Enable transit toggle and time dial now that we have data
     const tog = document.getElementById('transitToggle');
